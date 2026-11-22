@@ -61,7 +61,6 @@ Fetch real documentation and resources to inform the discussion.
 
 - Use **WebSearch** to find relevant articles, patterns, and prior art
 - Use **WebFetch** to pull specific documentation pages
-- Use **context7** MCP to fetch current library/framework docs
 - Summarize findings and relate them back to the user's specific situation
 - Compare what the docs say vs what the codebase does
 

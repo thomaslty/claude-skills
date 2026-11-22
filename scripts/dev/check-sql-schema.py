@@ -219,7 +219,10 @@ def main():
         del args[at:at + 2]
     if len(args) != 1:
         sys.exit(__doc__)
-    print(json.dumps(check(pathlib.Path(args[0]).read_text(), audit)))
+    plan = pathlib.Path(args[0])
+    design = plan.with_name("design.md")
+    text = plan.read_text() + ("\n" + design.read_text() if design.exists() else "")
+    print(json.dumps(check(text, audit)))
 
 
 if __name__ == "__main__":

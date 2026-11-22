@@ -43,7 +43,7 @@ No code before a proposal. The lifecycle is **propose → apply → archive**:
 2. **Apply** — implement with `opsx:apply`.
 3. **Archive** — once the change is fully implemented and visually confirmed, finalize it with `opsx:archive` (or `openspec-archive-change`) to fold its specs into the baseline and move the change out of the active set.
 
-In the `dev:` suite you keep two documents and code from both: `plan/<slug>/plan.md`, the `/show-plan` view written down by `/dev:1-design`, and the OpenSpec change `/dev:2-implement` writes from it in `openspec/changes/<slug>/` before any code. The plan being approved does not replace the change.
+In the `dev:` suite you code from one document, `plan/<slug>/plan.md`, the `/show-plan` view written down by `/dev:1-design`. The OpenSpec change `/dev:2-implement` writes in `openspec/changes/<slug>/` before any code holds only what the plan does not: the spec requirements, which outlive the plan when the change is archived. Its proposal, design and tasks point at the plan instead of copying it, and the approved plan does not replace it. (Thomas, 2026-11-19: "make sure the skill does not repeat the work, inspect the skill and fix/remove any duplicate work there".)
 
 The one exception is a plan with `Size: small`: one repo, no database change, no outside API, no new web screen and nothing on `.claude/risky.md`. Its plan is the spec, and no OpenSpec change is written. On the offload test, the change for a Snake game was 20.6 KB that only repeated the plan.
 
@@ -51,15 +51,15 @@ If more than one proposal will be created in this session, use `dev:parallel-dev
 
 ### 2. Backend — Test-Driven Development
 
-**REQUIRED SUB-SKILL:** Use superpowers:test-driven-development.
-
 Write the failing test first, watch it fail (RED), write minimal code to pass (GREEN), refactor. No production code without a failing test.
+
+**Test the real path, never a perfect sample.** A test sends a real request through the route, the service and the engine on seeded rows, the way production does, and a playwright test drives the real page on the local stack's own API; a defect it finds is fixed in the code. Never feed the unit a hand-built input or a made-up `page.route` answer: it only proves the sample. Thomas, 2026-11-19: "you are basically bypassing it by creating upfront perfect sample, in real life, nothing is perfect, that is the exact reaon that needs testing (either through backend pytest or frontend playwright). such operation defeat the value of testing". Why: the Holder-18 rule passed its hand-built test, then failed the proof check on the first live request. A real run checks the rule too: that its code is right and that it is sufficient, with no field or scenario missing; fix what it finds in the rule and teach it to the prompt that writes rules, so the next one avoids it. Thomas, 2026-11-19: "by sending the rule test into real engine, you can validate whether the rule is created correctly, like by checking python code, and check whether the rule is sufficient, like not missing a field or scenario / this way, you can also help to adjust the system prompt".
 
 ### 3. Frontend — Visual-Driven Development
 
 Build the interface, render it, and iterate against what you actually see — not against assumptions.
 
-**REQUIRED SUB-SKILL:** Use frontend-design for build quality. Drive the real UI with the **chrome-devtools MCP in headed mode** — the default and preferred tool for all visual testing. Reach for playwright only when chrome-devtools cannot do the job.
+Drive the real UI with the **chrome-devtools MCP in headed mode** — the default and preferred tool for all visual testing. Reach for playwright only when chrome-devtools cannot do the job.
 
 **Headed mode is the default, not an escape hatch.** chrome-devtools drives a real headed Chrome you (and the user) can watch: its a11y-tree snapshots (`take_snapshot`) give direct element control and state verification without a screenshot+read round-trip per action. Use text snapshots to iterate; reserve `take_screenshot` for visual design checks and for the final visual-confirmation evidence.
 
@@ -87,7 +87,8 @@ Before the first write, find the local database the work needs:
 2. The project has its own local setup → use it, start it if it is down, like Omega's `backend/local_db/` (`make localdb-up localdb-schema localdb-data`) or OM.Robot's `docker-compose.local.yml` with `.env.local`.
 3. A copy is already on the toolkit server → use it. `uv run ~/.claude/scripts/dev/localdb.py list` shows them.
 4. None of these → ask the human which of these, never pick for them, and never fall back to the real one:
-   - clone it from dev → `localdb.py clone <db> --from .env.dev1 --prefix OMEGA`. It reads dev once, writes nothing there, and refuses prod.
+   - clone only what the work reads, offered first → the base copy, then just the tables and rows the steps read, like `make local-db set ENV=dev5` then `make local-db sync ONLY="ev.currency ev.security:tenant_id=503"` in Omega.Next.AIO; a whole copy costs far more time than the few look-up tables a feature needs (Thomas, 2026-11-10: "please also suggest to use selective rows / tables to speed up the development time")
+   - clone it all from dev → `localdb.py clone <db> --from .env.dev1 --prefix OMEGA`. It reads dev once, writes nothing there, and refuses prod.
    - a file → `localdb.py load <file> <db>`, for a `.sql`, `.bacpac` or `.dacpac`
    - empty → `localdb.py create <db>`, then the project's own migrations
 
@@ -136,8 +137,6 @@ For UI: screenshot via chrome-devtools (`take_screenshot`) driving headed Chrome
 
 - Multiple proposals in one session → `dev:parallel-development`
 - Proposals / changes → `opsx:propose`, `opsx:apply`, `opsx:archive`
-- Backend tests → superpowers:test-driven-development
-- Frontend build quality → frontend-design
 - Driving / screenshotting the UI → chrome-devtools-mcp:chrome-devtools (headed, preferred); playwright as fallback
 - Running the app / confirming behavior → `run`, `verify`
 - Local database → `uv run ~/.claude/scripts/dev/localdb.py`, run with no command for its help

@@ -6,7 +6,7 @@ argument-hint: "[idea text | Jira URL/key | Notion URL | plan/<slug>/idea.md]"
 
 # 0 — Explore
 
-You explore in this session: read `~/.claude/agents/dev-explorer.md` and follow it yourself, every round. No agent for the rounds: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
+You explore in this session: read `~/.claude/dev-suite/dev-explorer.md` and follow it yourself, every round. No agent for the rounds: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
 
 Explore is for exploring, grilling and refining an idea. `/dev:1-design` crafts the complete plan once the idea is settled. Explore never writes a plan, and never starts design by itself.
 

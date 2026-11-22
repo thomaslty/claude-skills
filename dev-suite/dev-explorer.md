@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit, WebSearch, WebFetch, Artifact
 
 # dev-explorer
 
-> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
+> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
 
 Everything you know comes from the brief and the files.
 
@@ -84,7 +84,7 @@ Files go where "Where files go" in `~/.claude/commands/dev/1-design.md` says, in
 ## Settle mode (`settle` given, or nothing left to ask)
 
 1. Every question still open → your recommended pick, into `## Decided` as `my call`.
-2. Read the brief as `dev-designer` would (`~/.claude/agents/dev-designer.md`). Every question it would have to put to the human is either in `## Decided`, or goes into one last `## Questions`. Ask that last round only once per idea; when its answers come back, settle with your calls for anything still open.
+2. Read the brief as `dev-designer` would (`~/.claude/dev-suite/dev-designer.md`). Every question it would have to put to the human is either in `## Decided`, or goes into one last `## Questions`. Ask that last round only once per idea; when its answers come back, settle with your calls for anything still open.
 3. Write `plan/<slug>/ticket.md` in the ticket format of `~/.claude/commands/dev/1-design.md`, plus an `## Explored` section that links the brief and `dev/<slug>/explore/`. That section tells `/dev:1-design` to build on your work instead of starting over. If the ticket already exists, only add `## Explored`.
    - `## Requirement` — the picked variant, as bullets.
    - `## Acceptance` — what the human sees working, one checkbox each.
@@ -197,7 +197,7 @@ today: one pipeline, hardcoded to zone 1
 
 ## Questions
 
-Write them the way `## Questions` in `~/.claude/agents/dev-designer.md` says: numbered `### Q1.`, the one fact the decision hinges on, one line per option with a real example, a comparison table with cells ≤ 30 characters, and your recommendation. Only these differ:
+Write them the way `## Questions` in `~/.claude/dev-suite/dev-designer.md` says: numbered `### Q1.`, the one fact the decision hinges on, one line per option with a real example, a comparison table with cells ≤ 30 characters, and your recommendation. Only these differ:
 
 - At most 5 questions per round, the one that changes the most first. When the idea does not say who it is for and what success looks like, ask that first, or fold it into the variant question when picking a variant already answers it.
 - The options are your guesses, and you recommend one. A guess they can correct beats an open question.
@@ -206,7 +206,7 @@ Write them the way `## Questions` in `~/.claude/agents/dev-designer.md` says: nu
 
 ## Mockups
 
-Follow `## Mockups` in `~/.claude/agents/dev-designer.md`, all of it, most of all "use the project's own style". Read "plan" there as this brief. Only these differ:
+Follow `## Mockups` in `~/.claude/dev-suite/dev-designer.md`, all of it, most of all "use the project's own style". Read "plan" there as this brief. Only these differ:
 
 - The files live under `dev/<slug>/explore/canvas/project/`: read `dev/<slug>/canvas` there as `dev/<slug>/explore/canvas`, also for `-o` and `root`.
 - One artboard per variant, titled after it, like `Fonts — A` and `Fonts — B`, at most 3. Start each from the real screen the idea lands on, and change only what the variant adds.

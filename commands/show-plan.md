@@ -281,7 +281,7 @@ If you cannot fill `Real damage:` with something real, you do not understand the
 
 ## Step 6b — Structure and questions
 
-A plan written by `dev-designer` can carry `## Folder structure`, `## Code structure`, `## Flow`, `## Schema` and `## Questions`. Print each one the plan has, after the detail and in that order, exactly as the file has it: the trees and graphs in their fenced blocks, every schema table with every column and its dummy rows, every question with its options, comparison table and recommendation. Never summarise them; a reader who asked for the plan wants the full schema.
+A plan with a `steps/` folder keeps each step's detail in `steps/NN-*.md` and the structure sections in `design.md`: read every file of both, the step files in step order, and show them as the Detail and the structure sections below. A plan written by `dev-designer` can carry `## Folder structure`, `## Code structure`, `## Flow`, `## Schema` and `## Questions`. Print each one the plan has, after the detail and in that order, exactly as the file has it: the trees and graphs in their fenced blocks, every schema table with every column and its dummy rows, every question with its options, comparison table and recommendation. Never summarise them; a reader who asked for the plan wants the full schema.
 
 ## Step 7 — Close
 

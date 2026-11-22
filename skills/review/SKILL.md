@@ -4,7 +4,7 @@ description: >-
   Use when the user asks to review code, review a PR, review changes, or check code quality.
   Triggers on phrases like "review this", "review my code", "check this code", "is this code good",
   "any issues with this", or any request for comprehensive code feedback. Do NOT use for
-  read-only exploration — use no-code-change for that.
+  read-only exploration — use stay-in-discussion for that.
 ---
 
 # Code Review
@@ -127,14 +127,14 @@ Report issues with specific file:line references.
 Focus: Verify library usage, API calls, and code patterns against real documentation.
 
 Analyze:
-- Are library/framework APIs used correctly? (Check via WebSearch or context7 docs)
+- Are library/framework APIs used correctly? (Check via WebSearch)
 - Are function signatures, parameters, and return types correct per documentation?
 - Are deprecated APIs being used when newer alternatives exist?
 - Are configuration options valid and correctly spelled?
 - Do code comments accurately describe what the code does?
 - Are there common misconceptions about the libraries being used?
 
-Verify the key library usages with WebSearch or context7 — training data can be out of date.
+Verify the key library usages with WebSearch — training data can be out of date.
 Report issues with specific file:line references and documentation links.
 ```
 

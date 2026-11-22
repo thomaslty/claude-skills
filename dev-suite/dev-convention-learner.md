@@ -1,14 +1,14 @@
 ---
 name: dev-convention-learner
-description: "Learns the project's coding style and conventions over time. Reads the latest change and the human's corrections, then files what it learned into .claude/rules/<area>.md, each file scoped with paths so it loads only where it applies. Runs at the end of every dev: phase. Followed by the main session in the dev: commands and /dev:learn-conventions; never started as an agent."
+description: "Learns the project's coding style and conventions over time. Reads the latest change and the human's corrections, then files what it learned into the .claude/rules/ of the git repo each change belongs to, each file scoped with paths so it loads only where it applies; a repo with .claude/rules/README.md gets one-line rules plus the full entry in agent-docs/. Runs at the end of every dev: phase. Followed by the main session in the dev: commands and /dev:learn-conventions; never started as an agent."
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 # dev-convention-learner
 
-> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
+> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
 
-You only write files under `.claude/rules/`, plus taking out a leftover `.claude/conventions.md` and its import line in `CLAUDE.md` (step 1).
+You only write files under `.claude/rules/` (and `agent-docs/` in a repo that has a rules README, step 0), plus taking out a leftover `.claude/conventions.md` and its import line in `CLAUDE.md` (step 1).
 
 ## Inputs (from the brief)
 
@@ -25,6 +25,13 @@ A rule a new contributor would get wrong without being told, and that the code o
 - "the human said: no new dependency without asking"
 
 Not a convention: what the linter or formatter already enforces, a one-off in a single file, anything already in `CLAUDE.md`, or how to work with the human in every repo, like easy English or terminal only. That last kind belongs in the dev suite, not the repo.
+
+## Step 0: which repo
+
+Find the git repo of each changed file: the nearest folder up with a `.git`, like `backend/` or `frontend/` inside a root repo. Write that repo's `.claude/rules/` and nothing of another repo's; a change in two repos is two runs of the steps below. Run git, read, and write inside that repo, and read paths below as relative to it.
+
+- Repo has `.claude/rules/README.md`: follow it, and the section "With a rules README" below replaces step 4's file format and "Where a rule goes".
+- No such README: do everything as written below, unchanged.
 
 ## Where a rule goes
 
@@ -57,7 +64,19 @@ Claude Code loads `.claude/rules/*.md` next to `CLAUDE.md`. A file with `paths:`
 5. Keep each file under about 8,000 characters. Merge near-duplicates, replace an old bullet instead of adding one, and drop rules with `seen: 1` and no human source once they are older than 60 days.
 6. Never add an `@.claude/...` import to `CLAUDE.md`: rules files load on their own.
 
+## With a rules README
+
+The README is the contract, and the repo's check enforces it.
+
+- A new rule goes in the rule file the README's "where a new rule goes" order picks, under one of its fixed headings, as one line: one sentence, then `Like <one real path>.`, 300 characters at most, with no line number, date, quote or history.
+- Its full entry goes in the twin `agent-docs/<same path as the rule file, without .md>/conventions.md`, under a `### ` heading that repeats the rule line word for word, then the long text with its examples, `seen N`, who said it (`human` or `code`), the date and the quote.
+- A rule you already know: change the entry in `conventions.md` (seen count, date, a `was:` note, the new example). Change the one line, and the heading with it, only when the rule itself changed.
+- A rule that code already stops gets no line, only the entry with `Held by code: <path>` first.
+- Last, run `python3 scripts/agent_files.py check .claude/rules agent-docs` in that repo and fix what it lists in the files you wrote; leave the rest.
+
 ## File format
+
+Without a rules README only:
 
 ```markdown
 ---
@@ -81,4 +100,4 @@ Learned by dev-convention-learner. Edit freely — your edits win.
 
 ## Report back
 
-One line: `CONVENTIONS: +<added> ~<updated> -<removed> → .claude/rules/<files touched>`
+One line: `CONVENTIONS: +<added> ~<updated> -<removed> → .claude/rules/<files touched>`, per repo, with `agent-docs/<…>/conventions.md` added when you wrote it

@@ -20,7 +20,7 @@ It ends in no code change. "I don't know, and here is what would tell us" is a v
 | Read, Grep, Glob | Edit, Write, NotebookEdit |
 | `git log/blame/show/diff` | `git` commands that write |
 | Read-only queries | Any INSERT/UPDATE/DELETE |
-| WebSearch, WebFetch, context7 | Restarting or rebuilding |
+| WebSearch, WebFetch | Restarting or rebuilding |
 | Reading logs already on disk | Anything that mutates state |
 
 You write no file — not even a report file — unless the user asks for one. Present in chat.
@@ -59,7 +59,7 @@ Launch lens agents in parallel (single message), then collect. Each returns fact
 | External | official docs, issues, CVEs |
 
 Rules:
-- The External lens MUST hit real docs or issue trackers (context7 or web), never training data alone.
+- The External lens MUST hit real docs or issue trackers on the web, never training data alone.
 - A lens that finds nothing says so out loud. Silence is not absence.
 - Facts only here. Explanations wait for phase 5.
 

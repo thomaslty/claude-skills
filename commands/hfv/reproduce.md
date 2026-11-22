@@ -37,19 +37,6 @@ You may ADD logging/instrumentation to surface evidence.
 You may NOT change product code to make the failure go away — that is `hfv:fix`, and it is premature until the failure is reproduced. Reproduce captures the bug; it does not repair it.
 </HARD-GATE>
 
-<HOOK-SAFETY>
-A pre-tool-use security hook scans ALL file-write content for security-sensitive substrings
-related to: Python binary serialization, dynamic code evaluation, child process spawning,
-OS command injection, and unsafe DOM manipulation.
-
-When writing the reproduction markdown file, **do not include literal function names, module
-names, or API calls** that relate to these security patterns. Instead:
-- Use descriptive references: "Python's binary serialization module", "Node's child process
-  spawning API", etc.
-- Reference code by file path and line number rather than inlining: `See server.py:42`.
-- Describe WHAT the code does rather than quoting the literal tokens.
-</HOOK-SAFETY>
-
 ## Core Principle
 
 **Reading evidence is not reproducing.** Logs, stack traces, metrics, and code-reading tell you *what might be wrong* — they are inputs to a hypothesis. Reproduction is a separate, harder thing: a trigger you control that makes the failure happen **now, on demand, for the right reason**. Without it you have no oracle — no objective way to know, later, whether a fix worked or whether the problem simply went quiet on its own.

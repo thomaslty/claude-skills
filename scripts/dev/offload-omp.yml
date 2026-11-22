@@ -12,3 +12,7 @@ bash:
       approval: deny
     - match: "gh"
       approval: deny
+# One run per server: a vllm run that fell back to strata would be a 2nd run on strata,
+# so a run stays on the model offload.py gave it, and retries there instead.
+retry:
+  modelFallback: false

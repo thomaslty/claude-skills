@@ -26,6 +26,7 @@ It prints `{"tables": 4, "approval": "asked", "findings": [...]}`.
 
 - Every schema change is the human's call: a new table, a new or changed column, a new constraint or index, or a reference table's rows. Never a row in Decisions, never a sensible default.
 - Ask it in `## Questions`: what the table holds as real rows, what breaks without it, and the other shapes, like columns on an existing table or fewer tables, then your recommendation.
+- Ask it once, in the design's one round of questions, each option with its full shape: the human's pick is the approval, and its details follow this file with no second question.
 - Printing the schema is not asking.
 - Once the human answers, the first line under `## Schema` is `Approved: <date>, "<their words>"`. No migration is written before that line exists.
 
@@ -72,7 +73,7 @@ The checker refuses a schema with a table missing from the purpose table, or wit
 - Never a vague name, like `outcome`, `detail`, `data`, `payload`, `info` or `meta`. Name what it holds, and two things are two columns.
 - Always the full word in Omega, also for a column that holds an EV id: `transaction_id`, not EV's `tns_id`, and `security_id`, not `sec_id`. EV's short names stay inside the `ev` schema.
 - A child table starts with its parent's name, like `om.workflow` → `om.workflow_step`, and so does a reference table, like `om.workflow_request_type`.
-- A link column is the parent table's name plus `_id`, like `validation_contribution_request_id`, and a reference column is its code plus `_code`, like `module_code` → `om.module.code`.
+- A link column is the parent table's name plus `_id`, like `validation_contribution_request_id`. A column that holds a code is named for what it holds, with or without `_code`, like `module_code`, `investment_type` or `allocation_mode`, and a name the user gives is used as written.
 
 ## Normalize
 

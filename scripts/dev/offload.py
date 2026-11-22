@@ -4,8 +4,8 @@
 Usage:
   offload.py start   <run-dir> [--timeout <duration>]
   offload.py wait    <run-dir>
-  offload.py watch   [<run-dir>] [--every 5m]
   offload.py queue
+  offload.py status
   offload.py check   <run-dir>
   offload.py diff    <run-dir>
   offload.py restore <run-dir> [--all]
@@ -13,23 +13,21 @@ Usage:
 <run-dir> is dev/<slug>/offload/<run>/ inside a git repo. Claude writes
 brief.md there first. qwen writes report.md there.
 
-start    starts the run and waits until it ends. Up to 4 qwen runs go at once
-         on this machine; a 5th waits in ~/.cache/dev-offload/ for a free slot
-         and says QWEN BUSY. The snapshot is taken when the run gets its slot. There is no time limit
+start    starts the run and waits until it ends. One run goes on each server,
+         vllm and strata, so 2 at once on this machine; vllm first when both
+         are free. A 3rd waits in ~/.cache/dev-offload/ for a free slot and
+         says QWEN BUSY. The snapshot is taken when the run gets its slot. There is no time limit
          unless --timeout is given, like 2h: then omp stops the run after that
          long. An agent runs `start` as a background shell and ends its turn:
          it is woken once, when the run ends, and pays nothing while qwen works.
-wait     waits until a started run ends, then prints the exit code, qwen's
-         report and the omp session to resume. For picking a run back up.
-watch    prints how the run is going every 5 minutes, and once right away:
-         elapsed, ETA from the brief's files qwen has written, context window,
-         prefill and decode speed, and the server's KV cache and load. Each
-         block is also a row in progress.md in the run folder. It exits when
-         the run ends. With no <run-dir> it follows every run going on this
-         machine, prints QWEN BUSY for each run that waits for a slot, and
-         never exits. Claude runs it under Monitor, so each
-         block wakes it to pass on to you.
-queue    the runs going and the runs waiting for a slot, on this machine.
+wait     waits until a started run ends, then prints the exit code, the omp
+         session to resume, the whole run's speed and qwen's report. For
+         picking a run back up too.
+queue    each server's run, and the runs waiting for a slot, on this machine.
+status   the statusline's qwen lines: one per server while a run goes or
+         waits, with elapsed, files and ETA, the model turn, context and
+         tok/s, and QWEN BUSY for each run that waits. Nothing when no run
+         goes. ~/.claude/statusline.sh runs it every 5 seconds.
 check    the free checks: same branch, HEAD, stash and remote ref of that
          branch in the repo and its submodules, no protected file touched, and whether Claude's
          deep pass is due (.claude/risky.md). Counts as qwen's only the files
@@ -63,9 +61,11 @@ import changes as ch  # noqa: E402  the shared snapshot and diff
 RULES = HERE / "offload-worker-rules.md"
 OVERLAY = HERE / "offload-omp.yml"
 RISKY_FILE = ".claude/risky.md"
-# One local model serves every run. 8 at once each went 5-6 times slower and all hit the
-# old 60-minute cap ("Deadline exceeded", 2026-11-05); 4 fit the server's memory easily.
-SLOTS = 4
+# One run per server, so 2 at once: on 2026-11-05, 8 runs on one server each went 5-6 times
+# slower and all hit the old 60-minute cap ("Deadline exceeded"). Both free → vllm first, for
+# its 500k context against strata's 262k, and strata cuts each reply at 32k tokens.
+PROVIDERS = {"vllm": "vllm/qwen3.8-flash-next", "strata": "strata/qwen3.8-flash-next-iq3_s"}
+SLOTS = len(PROVIDERS)
 QUEUE = pathlib.Path(os.environ.get("OFFLOAD_QUEUE_DIR") or pathlib.Path.home() / ".cache" / "dev-offload")  # tests set their own
 
 # Specs, tests and instructions are Claude's. qwen reads them and never writes them.
@@ -132,7 +132,8 @@ def omp_session(root, since, run):
             continue
         if ask not in "".join(head):
             continue
-        if d.get("cwd") == str(root) and ts(d.get("timestamp")) >= since - 5:
+        # resolved, since omp writes /tmp/… where the run says /private/tmp/… on macOS
+        if d.get("cwd") and pathlib.Path(d["cwd"]).resolve() == root.resolve() and ts(d.get("timestamp")) >= since - 5:
             if best is None or f.stat().st_mtime > best.stat().st_mtime:
                 best = f
     return best
@@ -162,7 +163,7 @@ def cmd_start(a):
         gi.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "/dev/\n")
         print("added /dev/ to .gitignore")
     for stale in ("exit_code", "report.md", "omp.log", "session.txt", "queued", "started", "snapshot.json",
-                  "progress.md"):
+                  "progress.md", "server"):
         (run / stale).unlink(missing_ok=True)
     (QUEUE / "queue").mkdir(parents=True, exist_ok=True)
     ticket = QUEUE / "queue" / f"{time.time_ns()}-{os.getpid()}"
@@ -201,42 +202,46 @@ def older(ticket):
     return sum(1 for t in waiting() if t.name < ticket.name)
 
 
-def running_runs():
-    """The run folders that hold a slot now."""
-    out = []
-    for i in range(SLOTS):
-        f = QUEUE / f"running-{i}"
+def running():
+    """The run that holds each server's slot now, like {"vllm": <run dir>}; a free server is left out."""
+    out = {}
+    for provider in PROVIDERS:
+        f = QUEUE / f"running-{provider}"
         if not f.exists():
             continue
         try:
-            with open(QUEUE / f"slot-{i}.lock", "a") as fh:
+            with open(QUEUE / f"slot-{provider}.lock", "a") as fh:
                 fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 fcntl.flock(fh, fcntl.LOCK_UN)
         except BlockingIOError:
-            out.append(pathlib.Path(f.read_text().strip()))
+            out[provider] = pathlib.Path(f.read_text().strip())
     return out
+
+
+def waited(ticket):
+    """How long the run of `ticket` has waited, like 4m 12s."""
+    return clock(time.time() - int(ticket.name.split("-")[0]) / 1e9)
 
 
 def busy(run, ticket):
     """The QWEN BUSY flag for a run that waits because every slot is taken, or None when it gets one."""
-    taken, ahead = running_runs(), older(ticket)
+    taken, ahead = running(), older(ticket)
     if len(taken) + ahead < SLOTS:
         return None
-    since = clock(time.time() - int(ticket.name.split("-")[0]) / 1e9)
-    names = ", ".join(label(r) for r in taken)
-    return (f"QWEN BUSY: {label(run)} has waited {since} for a slot · "
+    names = ", ".join(f"{p} {label(r)}" for p, r in taken.items())
+    return (f"QWEN BUSY: {label(run)} has waited {waited(ticket)} for a slot · "
             f"{len(taken)} of {SLOTS} runs going ({names}) · {ahead} more waiting ahead of it")
 
 
 def take_slot(ticket):
-    """Wait for a free slot, oldest run first; its number and the locked file that holds it."""
+    """Wait for a free server, oldest run first; the server, like vllm, and the locked file that holds it."""
     while True:
         if not older(ticket):
-            for i in range(SLOTS):
-                fh = open(QUEUE / f"slot-{i}.lock", "a")
+            for provider in PROVIDERS:
+                fh = open(QUEUE / f"slot-{provider}.lock", "a")
                 try:
                     fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    return i, fh
+                    return provider, fh
                 except BlockingIOError:
                     fh.close()
         time.sleep(2)
@@ -252,6 +257,7 @@ def cmd_run(a):
             ticket.unlink(missing_ok=True)
             (run / "queued").unlink(missing_ok=True)
             (QUEUE / f"running-{slot}").write_text(str(run) + "\n")
+            (run / "server").write_text(slot + "\n")
             root = ch.repo_root(run)
             ch.snapshot(root, run, {"brief": ch.sha(run / "brief.md")})
             (run / "started").write_text(f"{time.time()}\n")
@@ -259,7 +265,8 @@ def cmd_run(a):
             message = f"Your brief is attached. Do it, then write your report to {rel}/report.md."
             # No limit unless asked: a 60-minute cap cut step 39 off with 2 of 7 files to go.
             limit = ["--max-time", a.timeout] if a.timeout else []
-            omp = [*NO_CREDENTIALS, "omp", "-p", "--thinking", "xhigh", "--no-title", *limit,
+            # xhigh is the top level the model's template knows, on both servers (~/.omp/agent/models.yml)
+            omp = [*NO_CREDENTIALS, "omp", "-p", "--model", PROVIDERS[slot], "--thinking", "xhigh", "--no-title", *limit,
                    "--config", str(OVERLAY), "--append-system-prompt", str(RULES),
                    message, f"@{run / 'brief.md'}"]
             (run / "cmd.sh").write_text("#!/bin/bash\n" + f"cd {shlex.quote(str(root))}\n" + shlex.join(omp) + "\n")
@@ -275,11 +282,11 @@ def cmd_run(a):
 
 
 def cmd_queue(a):
-    """List the runs going and the runs waiting, oldest first."""
-    runs = running_runs()
-    print(f"RUNNING: {len(runs)} of {SLOTS}")
-    for r in runs:
-        print(f"  {r}")
+    """List each server's run, then the runs waiting, oldest first."""
+    taken = running()
+    print(f"RUNNING: {len(taken)} of {SLOTS}")
+    for p in PROVIDERS:
+        print(f"  {p:6} {taken.get(p, 'free')}")
     for t in waiting():
         print(f"QUEUED:  {t.read_text().strip()}")
 
@@ -296,7 +303,7 @@ def alive(run):
 
 
 def cmd_wait(a):
-    """Wait until the run ends, then print the exit code, the session and the report."""
+    """Wait until the run ends, then print the exit code, the session, the whole run's speed and the report."""
     run = pathlib.Path(a.run).resolve()
     done = run / "exit_code"
     while not done.exists():
@@ -315,6 +322,14 @@ def cmd_wait(a):
         if session:
             (run / "session.txt").write_text(str(session) + "\n")
             print(f"SESSION: omp --resume {shlex.quote(str(session))}")
+            # once at the end, in place of the 5-minute watch's table
+            rows, model, _ = turns(session)
+            started, _ = run_times(run)
+            if rows and started:
+                print(f"--- speed, the whole run on {model}")
+                print("| prefill tok/s | decode tok/s | tokens out | thinking | cache hit | model turns | model busy |")
+                print("|---|---|---|---|---|---|---|")
+                print("| " + " | ".join(speeds(rows, done.stat().st_mtime - started)) + " |")
     report = run / "report.md"
     if report.exists():
         print("--- report.md")
@@ -518,14 +533,6 @@ def cmd_restore(a):
     print(f"{n} file(s) put back")
 
 
-def seconds(text):
-    """A duration like 5m, 30s, 1h or 300 as seconds."""
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)([smh]?)", text.strip())
-    if not m:
-        sys.exit(f"--every takes a duration like 5m, not {text}")
-    return float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600}[m.group(2)]
-
-
 def clock(secs):
     """Seconds as 1h 05m, 25m 10s or 40s."""
     secs = int(max(secs, 0))
@@ -581,18 +588,20 @@ def speeds(rows, span):
             str(len(rows)), f"{min((ttft + decode) / span, 1):.0%}" if span else "-"]
 
 
-def http(url, key):
-    """The body at `url`, or None when it does not answer in 5 seconds."""
+def http(url, key, timeout=5):
+    """The body at `url`, or None when it does not answer in `timeout` seconds."""
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"} if key else {})
     try:
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode(errors="replace")
     except Exception:
         return None
 
 
-def model_server(model):
-    """omp's base URL, API key, model name and context window for `model`, like vllm/qwen3.8-flash-next."""
+def model_server(model, timeout=5, window=True):
+    """omp's base URL, API key, model name and context window for `model`, like vllm/qwen3.8-flash-next.
+
+    window=False skips asking the server for the context window."""
     provider, _, name = (model or "").partition("/")
     try:
         import yaml
@@ -602,24 +611,12 @@ def model_server(model):
     key = conf.get("apiKey")
     key = os.environ.get(key, key) if key else None  # omp takes an env var name or the key itself
     base = (conf.get("baseUrl") or "").rstrip("/")
-    try:
-        window = next(d.get("max_model_len") for d in json.loads(http(base + "/models", key))["data"] if d["id"] == name)
+    try:  # vLLM says max_model_len, strata meta.n_ctx
+        window = next(d.get("max_model_len") or (d.get("meta") or {}).get("n_ctx")
+                      for d in json.loads(http(base + "/models", key, timeout))["data"] if d["id"] == name) if window else None
     except Exception:
         window = None
     return {"base": base, "key": key, "name": name, "window": window}
-
-
-def vllm(srv):
-    """vLLM's gauges and counters for the model, summed over its engines; {} when /metrics does not answer."""
-    text = http(re.sub(r"/v1$", "", srv["base"]) + "/metrics", srv["key"]) or ""
-    out = {}
-    for line in text.splitlines():
-        m = re.match(r"(vllm:\w+)\{([^}]*)\} (\S+)$", line)
-        if m and f'model_name="{srv["name"]}"' in m.group(2) and "le=" not in m.group(2):
-            out[m.group(1)] = out.get(m.group(1), 0) + float(m.group(3))
-    if out:
-        out["t"] = time.time()
-    return out
 
 
 def run_times(run):
@@ -635,159 +632,152 @@ def run_times(run):
 def label(run):
     """The repo's folder name and the run, like `tg-spark-tailscale-proxy/step-1`, from <repo>/dev/<slug>/offload/<run>.
 
-    The run's name too, since up to 4 runs go at once, often from one repo.
+    The run's name too, since 2 runs go at once, often from one repo.
     """
     return f"{run.parents[3].name}/{run.name}"
 
 
-def progress(run, every, cache):
-    """One progress block for a run, as markdown, and the row it adds to progress.md."""
-    name = label(run)
+# The statusline runs `status` every 5 seconds in every Claude Code session, so each server's /metrics
+# is fetched at most every 4 seconds over all of them, and a run's omp session is looked up once.
+STATUS_CACHE = QUEUE / "status.json"
+GREEN, DIM, RED, YELLOW, RESET = "\x1b[32m", "\x1b[2m", "\x1b[91m", "\x1b[1;33m", "\x1b[0m"
+
+
+def read_cache():
+    """status.json: each server's last numbers, each model's context window and each run's omp session."""
+    try:
+        return json.loads(STATUS_CACHE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def write_cache(cache):
+    """Write status.json whole, so a statusline in another session never reads half of it."""
+    tmp = STATUS_CACHE.with_name(f"status.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(cache))
+        tmp.replace(STATUS_CACHE)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
+def server_live(provider, old):
+    """The server's numbers now, like {"t": …, "ok": True, "tok_s": 41.0}, or `old` when it is under 4 seconds old.
+
+    strata's /metrics is JSON with a "live" block: reading the prompt (prompt_read of prompt_total) or
+    generating (tok_s). vLLM's is Prometheus: tok/s comes from its token counter against the last look.
+    """
     now = time.time()
+    if now - old.get("t", 0) < 4:
+        return old
+    srv = model_server(PROVIDERS[provider], timeout=1.5, window=False)
+    text = http(re.sub(r"/v1$", "", srv["base"]) + "/metrics", srv["key"], timeout=1.5) if srv else None
+    new = {"t": now, "ok": bool(text), "down_since": None if text else (old.get("down_since") or now)}
+    if not text:
+        return new
+    if text.lstrip().startswith("{"):
+        live = json.loads(text).get("live") or {}
+        if live.get("state") == "reading":
+            new["reading"] = [live.get("prompt_read") or 0, live.get("prompt_total") or live.get("prompt_tokens") or 0]
+            new["tok_s"] = live.get("prefill_tok_s_mean")
+        elif live.get("state") == "generating":
+            new["tok_s"] = live.get("tok_s")
+        return new
+    gen = sum(float(m.group(1)) for m in re.finditer(
+        rf'^vllm:generation_tokens_total\{{[^}}]*model_name="{re.escape(srv["name"])}"[^}}]*\}} (\S+)$', text, re.M))
+    new["gen"] = gen
+    if old.get("gen") is not None and 0 < now - old["t"] < 60:
+        new["tok_s"] = max(gen - old["gen"], 0) / (now - old["t"])
+    return new
+
+
+def run_cells(provider, run, live, cache, now):
+    """One run's statusline cells: server, run, elapsed, files and ETA, what it does, context, speed."""
+    head = f"qwen {provider:<6} {GREEN}●{RESET}"
     started, snap = run_times(run)
     if started is None:
-        queued = run / "queued"
-        ticket = QUEUE / "queue" / queued.read_text().strip() if queued.exists() else None
-        if ticket:
-            return busy(run, ticket) or f"qwen {name} · taking a free slot", None
-        return f"qwen {name} · starting", None
-    elapsed = now - started
+        return [head, label(run), "", "omp is starting", "", "", ""]
     root = pathlib.Path(snap["root"])
-    session = omp_session(root, snap["time"], run)
+    sessions = cache.setdefault("sessions", {})
+    session = sessions.get(str(run))
+    if not session or not pathlib.Path(session).exists():
+        found = omp_session(root, snap["time"], run)
+        session = sessions[str(run)] = str(found) if found else None
+    elapsed = clock(now - started)
+    if not live.get("ok", True):
+        down = clock(now - (live.get("down_since") or now))
+        return [f"qwen {provider:<6} {RED}✕{RESET}", label(run), elapsed, f"/metrics not answering for {down}", "", "", ""]
     if not session:
-        return f"qwen {name} · running {clock(elapsed)} · omp is starting, no model turn yet", None
-    rows, model, last = turns(session)
-
+        return [head, label(run), elapsed, "", "omp is starting, no model turn yet", "", ""]
+    rows, _, last = turns(session)
     allowed = brief_files(run)
-    written = session_writes(session, root)
-    done = sum(1 for f in allowed if any(matches(w, [f]) for w in written))
+    done = sum(1 for f in allowed if any(matches(w, [f]) for w in session_writes(pathlib.Path(session), root)))
     if not allowed:
-        eta = "no ETA, the brief lists no files"
-    elif not done:
-        eta = f"files 0/{len(allowed)} · ETA after the first file"
-    elif done < len(allowed):
-        eta = f"files {done}/{len(allowed)} · ETA ~{clock(elapsed / done * (len(allowed) - done))}"
+        files = "the brief lists no files"
+    elif 0 < done < len(allowed):
+        files = f"files {done}/{len(allowed)} · ETA ~{clock((now - started) / done * (len(allowed) - done))}"
     else:
-        eta = f"files {done}/{len(allowed)} · all written, qwen is checking its work"
-
-    if model not in cache:
-        cache[model] = model_server(model)
-    srv = cache[model]
-    live = ""
-    a = vllm(srv) if srv else {}
-    if a:
-        time.sleep(3)
-        b = vllm(srv)
-        if b:
-            rate = (b["vllm:generation_tokens_total"] - a["vllm:generation_tokens_total"]) / (b["t"] - a["t"])
-            live = f", {rate:.0f} tok/s now"
-            a = b
+        files = f"files {done}/{len(allowed)}"
     role, at, calls = last or (None, started, [])
     if role == "assistant" and calls:
-        doing = f"running {', '.join(calls)} for {clock(now - at)}"
+        doing = f"turn {len(rows)} · {', '.join(calls[:2])} {clock(now - at)}"
     elif role == "assistant":
         doing = "done, omp is closing"
+    elif live.get("reading"):  # strata counts the prompt read in blocks of 16k, so 0 until the first one
+        read, total = live["reading"]
+        doing = f"turn {len(rows) + 1} · reading" + (f" {read / total:.0%}" if read and total else "")
     else:
-        doing = f"model turn {len(rows) + 1} for {clock(now - at)}{live}"
-
-    state = []
-    if rows:
-        ctx = rows[-1]["context"]
-        window = srv and srv["window"]
-        state.append(f"context {kilo(ctx)} / {kilo(window)} ({ctx / window:.0%})" if window else f"context {kilo(ctx)}")
-    if a:
-        state.append(f"KV cache {a.get('vllm:kv_cache_usage_perc', 0):.0%}")
-        state.append(f"server {a.get('vllm:num_requests_running', 0):.0f} running, "
-                     f"{a.get('vllm:num_requests_waiting', 0):.0f} waiting")
-    elif srv:
-        state.append("server metrics not answering")
-    state.append(f"{len(running_runs())} of {SLOTS} runs going")
-    queued = len(waiting())
-    if queued:
-        state.append(f"{queued} waiting for a slot")
-
-    recent = speeds([r for r in rows if r["end"] >= now - every], every)
-    whole = speeds(rows, elapsed)
-    span = clock(every).replace("m 00s", "m")
-    labels = ["prefill tok/s", "decode tok/s", "tokens out", "thinking", "cache hit", "model turns", "model busy"]
-    lines = [f"qwen {name} · running {clock(elapsed)} · {eta}", f"now: {doing}", " · ".join(state), "",
-             f"| speed | last {span} | whole run |", "|---|---|---|"]
-    lines += [f"| {label} | {x} | {y} |" for label, x, y in zip(labels, recent, whole)]
-    ctx_cell = kilo(rows[-1]["context"]) if rows else "-"
-    row = (f"| {time.strftime('%H:%M')} | {clock(elapsed)} | {done}/{len(allowed)} | {ctx_cell} | "
-           f"{whole[0]} | {whole[1]} | {recent[1]} | {whole[2]} | {whole[5]} |")
-    return "\n".join(lines), row
+        doing = f"turn {len(rows) + 1} · model {clock(now - at)}"
+    window = cache.setdefault("windows", {}).get(provider)
+    if window is None:
+        srv = model_server(PROVIDERS[provider], timeout=1.5)
+        window = cache["windows"][provider] = srv and srv["window"]
+    ctx = rows[-1]["context"] if rows else None
+    context = "" if ctx is None else f"ctx {kilo(ctx)}/{kilo(window)}" if window else f"ctx {kilo(ctx)}"
+    speed = f"{live['tok_s']:,.0f} tok/s" if live.get("tok_s") else ""
+    return [head, label(run), elapsed, files, doing, context, speed]
 
 
-def log_progress(run, row):
-    """Add one row to progress.md in the run folder, with the header the first time."""
-    f = run / "progress.md"
-    head = "" if f.exists() else ("| time | elapsed | files | context | prefill tok/s | decode tok/s | "
-                                  "decode last tick | tokens out | turns |\n|---|---|---|---|---|---|---|---|---|\n")
-    with open(f, "a") as fh:
-        fh.write(head + row + "\n")
-
-
-def ended(run):
-    """The last line for a run that is over."""
-    name = label(run)
-    code_file = run / "exit_code"
-    for _ in range(10):  # the run lets go of the lock a moment before it writes exit_code
-        if code_file.exists() or not alive(run):
-            break
-        time.sleep(1)
-    if not code_file.exists():
-        return f"qwen {name} stopped without an exit code; its background process is gone"
-    started, snap = run_times(run)
-    took = f" after {clock(code_file.stat().st_mtime - started)}" if started else ""
-    log = run / "progress.md"
-    if log.exists() and log.is_relative_to(snap["root"]):
-        log = log.relative_to(snap["root"])
-    tail = f" · every tick is in {log}" if (run / "progress.md").exists() else ""
-    return f"qwen {name} ended: exit {code_file.read_text().strip()}{took}{tail}"
-
-
-def cmd_watch(a):
-    """Print a block for each run every --every until it ends, and QWEN BUSY for each run that waits for a slot."""
-    every = seconds(a.every)
-    cache, ticks, flagged, said_end = {}, {}, {}, False
-    fixed = pathlib.Path(a.run).resolve() if a.run else None
-    while True:
-        if fixed:
-            runs = [] if (fixed / "exit_code").exists() or not alive(fixed) else [fixed]
-        else:
-            runs = running_runs()
-        for gone in [r for r in ticks if r not in runs]:
-            print(ended(gone), flush=True)
-            del ticks[gone]
-            said_end = True
-        if fixed and not runs:
-            if not said_end:
-                print(ended(fixed), flush=True)
-            return
-        if not fixed:  # a run that waits for a slot holds none, so it is flagged here
-            for t in waiting():
-                if time.time() - flagged.get(t.name, 0) >= every:
-                    flag = busy(pathlib.Path(t.read_text().strip()), t)
-                    if flag:
-                        print(flag + "\n", flush=True)
-                        flagged[t.name] = time.time()
-        for run in runs:
-            next_at, shown = ticks.setdefault(run, [0, 0])
-            if time.time() < next_at:
-                continue
+def cmd_status(a):
+    """The statusline's qwen lines, or nothing when no run goes or waits."""
+    import concurrent.futures as cf
+    now = time.time()
+    taken, queued = running(), waiting()
+    if not taken and not queued:
+        return
+    cache = read_cache()
+    servers = cache.setdefault("servers", {})
+    with cf.ThreadPoolExecutor(len(PROVIDERS)) as ex:
+        looks = {p: ex.submit(server_live, p, servers.get(p, {})) for p in taken}
+        for p, f in looks.items():
+            servers[p] = f.result()
+    rows = []
+    for p in PROVIDERS:
+        if p in taken:
             try:
-                block, row = progress(run, every, cache)
-                if row:
-                    log_progress(run, row)
-            except Exception as e:  # one bad read must not end the watch
-                block, row = f"qwen {label(run)}: could not read its progress this time ({e})", True
-            # Before omp's first turn, look again in 15 seconds, but say so only once per tick.
-            if row or time.time() - shown >= every:
-                print(block + "\n", flush=True)
-                ticks[run][1] = time.time()
-            ticks[run][0] = time.time() + (every if row else 15)
-        time.sleep(5)
+                rows.append(run_cells(p, taken[p], servers[p], cache, now))
+            except Exception as e:  # one bad read must not blank the statusline
+                rows.append([f"qwen {p:<6} {GREEN}●{RESET}", label(taken[p]), "", f"cannot read it this time ({e})"[:60],
+                             "", "", ""])
+        else:
+            rows.append([f"qwen {p:<6} {DIM}○ free{RESET}"] + [""] * 6)
+    live_runs = set(map(str, taken.values()))
+    cache["sessions"] = {r: s for r, s in cache.get("sessions", {}).items() if r in live_runs}
+    write_cache(cache)
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    for r in rows:
+        if not r[1]:
+            print(r[0])
+            continue
+        name = f"{r[1]:<{widths[1]}} {r[2]:>{widths[2]}}"
+        rest = [f"{c:<{widths[i]}}" for i, c in enumerate(r[3:], 3) if widths[i]]
+        print(f"{r[0]} {name} │ " + " │ ".join(rest).rstrip(" │"))
+    for t in queued:
+        run = pathlib.Path(t.read_text().strip())
+        if busy(run, t):
+            ahead = older(t)
+            print(f"{YELLOW}QWEN BUSY{RESET}  {label(run)} has waited {waited(t)} for a slot · "
+                  + (" and ".join(taken) + " both taken" if len(taken) == SLOTS else f"{ahead} ahead of it"))
 
 
 def main():
@@ -798,21 +788,19 @@ def main():
     s.add_argument("run")
     s.add_argument("--timeout", default=None, help="stop the run after this long, like 2h; no limit by default")
     sub.add_parser("wait").add_argument("run")
-    w = sub.add_parser("watch")
-    w.add_argument("run", nargs="?", help="the run to watch; none follows whichever run is going on this machine")
-    w.add_argument("--every", default="5m", help="how often to print, like 5m or 30s")
     for name in ("check", "diff"):
         sub.add_parser(name).add_argument("run")
     r = sub.add_parser("restore")
     r.add_argument("run")
     r.add_argument("--all", action="store_true", help="every changed file, for a report-only run")
     sub.add_parser("queue")
+    sub.add_parser("status")
     b = sub.add_parser("_run")  # the background half of start; not for direct use
     b.add_argument("run")
     b.add_argument("--timeout", default=None)
     b.add_argument("--ticket", required=True)
     a = ap.parse_args()
-    {"start": cmd_start, "wait": cmd_wait, "watch": cmd_watch, "check": cmd_check, "diff": cmd_diff,
+    {"start": cmd_start, "wait": cmd_wait, "status": cmd_status, "check": cmd_check, "diff": cmd_diff,
      "restore": cmd_restore, "queue": cmd_queue, "_run": cmd_run}[a.cmd](a)
 
 

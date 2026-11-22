@@ -18,7 +18,7 @@ Display this reference card when invoked. One-shot — do NOT change mode or per
 
 ## Autonomous cycle
 
-Every phase runs in this session; only the research topics and the reviewers are agents. You answer explore's and design's questions and review's findings here in the terminal; no HTML pages.
+Every phase runs in this session, apart from the build and its fixes when this session is not on Opus: one `dev-implementer` agent on Opus does them. Only the research topics, the reviewers and that agent are agents. You answer explore's and design's questions and review's findings here in the terminal; no HTML pages.
 
 | Command | What it does |
 |---|---|

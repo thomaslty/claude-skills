@@ -6,8 +6,13 @@
 # arm64 image, and its amd64 one will not boot under QEMU on Apple Silicon.
 #
 # Port 1436 on 127.0.0.1 only, so it never fights the 1434 and 1435 those two
-# projects use, or a 1433 you already have. The named volume keeps every
-# database across a restart; `localdb.py drop <db>` is the delete button.
+# projects use, or a 1433 you already have. The databases are files in
+# .local-db/mssql/ next to this file, a bind mount, never a docker volume, so
+# deleting that folder deletes them; `localdb.py drop <db>` deletes one.
+#
+# The image declares 3 VOLUMEs of its own under /var/opt/mssql-extensibility
+# (`docker image inspect … --format '{{json .Config.Volumes}}'`). Each one is
+# bound to .local-db/ too, or every start leaves 3 anonymous volumes behind.
 
 name: localdb
 
@@ -22,7 +27,7 @@ services:
     ports:
       - "127.0.0.1:${LOCALDB_PORT:-1436}:1433"
     volumes:
-      - mssql:/var/opt/mssql
-
-volumes:
-  mssql:
+      - ./.local-db/mssql:/var/opt/mssql
+      - ./.local-db/mssql-extensibility:/var/opt/mssql-extensibility
+      - ./.local-db/mssql-extensibility/data:/var/opt/mssql-extensibility/data
+      - ./.local-db/mssql-extensibility/log:/var/opt/mssql-extensibility/log

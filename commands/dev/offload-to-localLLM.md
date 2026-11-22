@@ -6,7 +6,7 @@ argument-hint: "[task text | plan/<slug>/plan.md]"
 
 # Offload to the local model
 
-Claude is the driver and qwen is the worker. qwen is whatever omp's `default` model is, `vllm/qwen3.8-flash-next` today, always at `--thinking xhigh`. It writes code and nothing else. Specs, tests and instructions are Claude's, because a bug in the code gets caught and a bug in the spec does not.
+Claude is the driver and qwen is the worker. qwen runs on two servers, `vllm/qwen3.8-flash-next` and `strata/qwen3.8-flash-next-iq3_s`, one run on each, always at `--thinking xhigh`, the top level both know. It writes code and nothing else. Specs, tests and instructions are Claude's, because a bug in the code gets caught and a bug in the spec does not.
 
 The tool is `python3 ~/.claude/scripts/dev/offload.py`. Run it with no command for its help.
 
@@ -42,24 +42,23 @@ Frontend look means the markup and classes: Claude writes them, and leaves the h
    - The code it needs is under about 300 lines → say so in one line and write it on Claude instead. On the first tests, a 156-line Snake took 8.2 minutes through qwen and 0.7 on Claude, because the brief and the checks cost more than the code.
 4. The task changes behaviour → write the tests first, in the repo's own test folder, and see them fail. Name the interface they need, like `next_head(head, direction)`, in the brief. qwen never writes or edits a test.
 5. Write `brief.md` in the run folder (below).
-6. Run `offload.py start <run-dir>` as a background shell (`run_in_background`) and end your turn. It runs omp as soon as one of the 4 slots is free, with the output in `omp.log` in the run folder, and exits only when the run does. You are woken once, then. Its output has the exit code, qwen's report, and the `omp --resume` line that picks that qwen session back up, which it also saves in `session.txt`. Pass that line on to the user.
-   - In the same turn, start `offload.py watch <run-dir>` with the Monitor tool, `timeout_ms` 1800000, description like `qwen solo progress`. It prints a block right away and every 5 minutes: elapsed, ETA, files written, context window, prefill and decode speed, and the server's KV cache and load. The user asked for it, because a run in the background looks like it never moves.
-   - Paste each block to the user as it is, with no comment, and end your turn again.
-   - The monitor stops after 30 minutes → start it again while the run goes. It ends by itself when the run does, and leaves every block as a row in `progress.md` in the run folder.
+6. Run `offload.py queue` first. Both servers taken → tell the user `QWEN BUSY: <repo>/<run> waits for vllm or strata` at once, as its own line, then start it anyway: it waits for a slot.
+7. Run `offload.py start <run-dir>` as a background shell (`run_in_background`) and end your turn. It runs omp as soon as vllm or strata is free, vllm first, with the output in `omp.log` in the run folder, and exits only when the run does. You are woken once, then. Its output has the exit code, the `omp --resume` line that picks that qwen session back up, which it also saves in `session.txt`, the whole run's speed, and qwen's report. Pass the resume line on to the user.
+   - Start no monitor. The user follows the run on the statusline, which `offload.py status` fills every 5 seconds: the server, elapsed, files and ETA, the model turn, context and tok/s, and `QWEN BUSY` in yellow for a run that waits.
 
-## Four runs at a time
+## Two runs at a time, one per server
 
-One local model serves every run on the machine, so `offload.py` runs at most 4 at once, and `offload.py queue` lists them. On 2026-11-05, 8 at once each went 5 to 6 times slower and all hit the old 60-minute cap (`Deadline exceeded`); 4 fit the server's memory easily.
+Each server takes one run: vllm on tg-spark and strata on the strata box, so `offload.py` runs at most 2 at once, and `offload.py queue` lists them. On 2026-11-05, 8 at once on one server each went 5 to 6 times slower and all hit the old 60-minute cap (`Deadline exceeded`). Both free → vllm, for its 500k context against strata's 262k. A run stays on its server: `offload-omp.yml` sets `retry.modelFallback: false`, since a vllm run that fell back to strata would be a 2nd run there.
 
-- Never wait quietly. A 5th run waits in `~/.cache/dev-offload/` for a free slot, and the watch prints `QWEN BUSY: <repo>/<run> has waited …` for it. The session the user talks to tells the user at once, as its own line, before anything else. Thomas, 2026-11-05: "don't ever fucking stop and wait, wasting time. if qwen is unavailable like needs to wait, raise this flag to me".
-- Briefs that share no file go at once: start each one as soon as it is written, up to 4. A brief that needs another brief's code waits for that run's result.
+- Never wait quietly. A 3rd run waits in `~/.cache/dev-offload/` for a free slot. `offload.py queue` before each start tells you; say `QWEN BUSY` to the user at once, as its own line, before anything else. The statusline shows it in yellow too. Thomas, 2026-11-05: "don't ever fucking stop and wait, wasting time. if qwen is unavailable like needs to wait, raise this flag to me".
+- Briefs that share no file go at once: start each one as soon as it is written, up to 2. A brief that needs another brief's code waits for that run's result.
 - A run has no time limit: it ends when qwen is done. On 2026-11-05 a 60-minute cap cut step 39 off with 5 of its 7 files written. qwen decodes about 41 tokens a second, mostly thinking at `xhigh`, so a big write brief can take more than an hour. `--timeout <duration>` exists for a limit; leave it off.
 - The snapshot is taken when the run gets its slot, not when you start it.
-- Never start an agent to feed qwen. You can start all 4 runs yourself, and each agent sends its whole conversation again on every turn.
-- Wait in the background: `offload.py start <run-dir>` as a background shell plus the 5-minute `watch`, then end your turn. Each turn sends your whole conversation again. The watch wakes you 12 times an hour at most. Never watch `omp.log` or file changes instead: that wakes you on every line, like the helper that reached 1,089 turns on 2026-11-05.
+- Never start an agent to feed qwen. You can start both runs yourself, and each agent sends its whole conversation again on every turn.
+- Wait in the background: `offload.py start <run-dir>` as a background shell, then end your turn; it wakes you once, when the run ends. Each turn sends your whole conversation again, so never watch `omp.log` or file changes: that wakes you on every line, like the helper that reached 1,089 turns on 2026-11-05.
 - A run belongs to no shell, so it goes on when your waiting shell is killed. Told it was killed → start `offload.py wait <run-dir>` as a background shell and end your turn again. On 2026-11-05 Claude Code killed an implementer's waiting shell and, before this fix, the qwen run under it died 9 edits in.
-7. Check the run (below).
-8. Tell the user in four lines: what works now, the verify output, what Claude changed after qwen, and the run folder.
+8. Check the run (below).
+9. Tell the user in four lines: what works now, the verify output, what Claude changed after qwen, and the run folder.
 
 ## The brief
 
@@ -126,25 +125,25 @@ The deep pass is due when the repo has no `.claude/risky.md`, or when the diff h
 
 Typed next to another `/dev` skill, that skill runs as usual, with one line in the plan: `Offload: local` under `Ticket:`. `/dev:2-implement` adds it; `/dev:full-dev-cycle` runs 2-implement, so it gets it too. Delete the line to build that plan on Claude again.
 
-A plan with `Offload: local` is built and fixed by the session you talk to, never by a `dev-implementer` agent. An agent that only hands code to qwen adds its own startup, its own reads of the plan and the code, and its own turns, and qwen already runs 4 at once. Thomas, 2026-11-05: "I don't like the idea to use subagent to just handing off a task to local model, it does not make sense". So in the build and in every fix round:
+A plan with `Offload: local` is built and fixed by the session you talk to, never by a `dev-implementer` agent. An agent that only hands code to qwen adds its own startup, its own reads of the plan and the code, and its own turns, and qwen already runs 2 at once, one per server. Thomas, 2026-11-05: "I don't like the idea to use subagent to just handing off a task to local model, it does not make sense". So in the build and in every fix round:
 
 - read `~/.claude/agents/dev-implementer.md` and follow it yourself, with `plan`, plus `fixes` in a fix round
 - you build every repo in the plan: the `setup` steps, then each repo's steps, then the `join` steps and `## Verification`
-- start the briefs of different repos at once, up to 4, when they share no file
+- start the briefs of different repos at once, up to 2, when they share no file
 - never stop with `STATUS: partial` and write no `## Report back`: tell the user what now works, the way `/dev:2-implement` step 5 says
 - `STATUS: needs-db` or a blocker → ask or tell the user straight away, the way `/dev:2-implement` step 3 says
 - start no agent to build or to feed qwen. On 2026-11-05 one backend build started 9 helpers to feed qwen faster. Every first-round run timed out, the helpers wrote most of the code themselves, and they used about 2.36 billion cached-token reads in one night
 
-When you start the first run, or the review pre-pass, start `offload.py watch` with no run folder under Monitor, the same way as in "Alone". With no run folder it follows every run going on this machine, each block titled `<repo>/<run>`, so another session's run shows up too, and it prints `QWEN BUSY` for every run that waits for a slot. Start it again every 30 minutes until your runs are done.
+Run `offload.py queue` before each start, the same way as in "Alone", and start no monitor. The statusline shows every run going on this machine, another session's too, and `QWEN BUSY` for every run that waits for a slot.
 
 ### Each step
 
-Before the first step: add up the code the plan adds, from its `## Code structure` and `## Files`. Under about 300 lines → build it yourself with no qwen, as if there were no `Offload:` line, and tell the user `OFFLOAD: skipped, about <n> lines`. On the first full-cycle test, 390 lines of code took 25.2 minutes with qwen and 14.7 without.
+Before the first step: add up the code the plan adds, from its `## Code structure` and `## Files` (in `design.md` when the plan has one). Under about 300 lines → build it yourself with no qwen, as if there were no `Offload:` line, and tell the user `OFFLOAD: skipped, about <n> lines`. On the first full-cycle test, 390 lines of code took 25.2 minutes with qwen and 14.7 without.
 
 1. Read the step as usual.
 2. The step only touches what is Claude's (tests, specs, docs, migrations, the frontend look) → do it yourself.
 3. Otherwise write what is Claude's first: the backend test, seen to fail; the frontend markup and classes, with the handlers left empty. Then write `dev/<slug>/offload/step-<N>/brief.md`, with the step's `verify:` under `## Verify`.
-   - The plan is the spec, so the brief points at it and never copies it: `## Goal` says "do step N of `plan/<slug>/plan.md`: its `## Detail` block, and the parts of `## Code structure`, `## Flow` and `## Contract` it names". Add only what the plan does not say, like the test names it has to pass. At most 15 lines.
+   - The plan is the spec, so the brief points at it and never copies it: `## Goal` says "do step N of `plan/<slug>/plan.md`: its `## Detail` block (or step file), and the parts of `## Code structure`, `## Flow` and `## Contract` it names". Add only what the plan does not say, like the test names it has to pass. At most 15 lines.
    - Why: on the first full-cycle test the briefs came to 26.8 KB, more than the 15.6 KB of code qwen wrote from them, and Claude spent more tokens than building it alone.
 4. `offload.py start <run-dir>` as a background shell, end your turn, and check the run as above when you are woken.
 5. Run the step's `verify:` yourself and paste it. Tick the step yourself. qwen never ticks.

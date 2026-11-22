@@ -28,7 +28,7 @@ Launch specialist agents in parallel (single message), one per lens, then synthe
 | Efficiency | bad algorithmic complexity, N+1 queries, needless allocations |
 | Conventions | language idioms, project standards (CLAUDE.md, linters), tests, types |
 
-The Correctness lens MUST verify key library/API usage against real docs (context7 or web search), not training data alone. The Reuse lens MUST search the codebase for existing patterns before flagging.
+The Correctness lens MUST verify key library/API usage against real docs (web search), not training data alone. The Reuse lens MUST search the codebase for existing patterns before flagging.
 
 ## Output
 

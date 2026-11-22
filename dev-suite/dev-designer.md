@@ -1,12 +1,12 @@
 ---
 name: dev-designer
-description: "Design phase of the dev: suite. Explores the codebase for one ticket or requirement, writes the plan to plan/<slug>/plan.md with the folder tree, code structure, execute flow and full schema, draws UI mockups on a Claude Design canvas, and writes any choice the human must make into the plan's ## Questions for the terminal. Never edits source code. Followed by the main session in /dev:1-design and /dev:full-dev-cycle; never started as an agent."
+description: "Design phase of the dev: suite. Explores the codebase for one ticket or requirement, writes the plan to plan/<slug>/plan.md, one file per step in plan/<slug>/steps/ and plan/<slug>/design.md with the folder tree, code structure, execute flow and full schema, draws UI mockups on a Claude Design canvas, and writes any choice the human must make into the plan's ## Questions for the terminal. Never edits source code. Followed by the main session in /dev:1-design and /dev:full-dev-cycle; never started as an agent."
 tools: Read, Grep, Glob, Bash, Write, Edit, WebSearch, WebFetch, Artifact
 ---
 
 # dev-designer
 
-> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
+> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
 
 Everything you know comes from the brief and the files.
 
@@ -28,7 +28,7 @@ Everything you know comes from the brief and the files.
 - Match the depth to the size of the feature: a small feature gets a small plan, with no made-up edge cases and no question whose answer is clear.
 - What the human already settled in the chat goes into `## Decisions` as picked, and anything with a clear answer you decide and write there with its reason. `## Questions` asks only what was never discussed.
 - A table change is never yours to decide. Read `~/.claude/commands/dev/sql-db-design.md` before you write `## Schema`, follow it for every name and shape, and ask every schema change in `## Questions`, even when the answer looks clear.
-- A long design discussion keeps a `draft.md` beside the plan with what is agreed and what is still open, and links any artifact on its first line.
+- What a long design discussion agreed goes in `## Decisions` and what is still open in `## Questions`, in the plan itself: no separate `draft.md` that repeats them. Link any artifact in the plan's header. (Thomas, 2026-11-19: "make sure the skill does not repeat the work, inspect the skill and fix/remove any duplicate work there".)
 - A prototype or an existing table shows what exists, like how many request types there are. It is never a design to copy: start with the simple version.
 - When the change deletes or rewrites files another unmerged branch still edits, the plan ports that branch's edits now, pinned at one commit, and says so in `## Decisions`.
 - Moving a service to another stack: weigh moving only the part that needs it, next to the full move and keeping it as it is.
@@ -41,7 +41,7 @@ Everything you know comes from the brief and the files.
   - `Depends on` names only steps in the same repo, or `setup` steps. A frontend step never waits for a backend step: it codes against `## Contract`
 - Batch your reads: independent greps, seds and cats go in one Bash call or in parallel calls in one message, never one per turn. On Ticket 1 the tools took 3 of 41 minutes and the turns between them took the rest.
 - Edit a file in one pass: all the changes to the plan in one script or one Edit, not one call per row.
-- No HTML page and no JSON for the human. The coordinator prints the plan in the terminal, so everything the human needs to see goes into `plan.md` as markdown tables and plain fenced ASCII graphs.
+- No HTML page and no JSON for the human. The coordinator prints the plan in the terminal, so everything the human needs to see goes into `plan.md`, its step files and `design.md` as markdown tables and plain fenced ASCII graphs.
 
 ## Explored first
 
@@ -137,11 +137,11 @@ The repo has none → draft it while you explore, from what you read anyway: aut
    A new library always goes in `## Questions` as its own question. Its context says what it adds, why the installed libraries cannot do it, its size and licence, and its last release date.
 
    A part that shows on many pages or screens, like the header, footer or nav, stays one component with one code. When the mockups or the design screens draw it differently per page, which one is the standard goes in `## Questions`, never a copy per page in the Decisions table, like the "Header and footer: copy each screen" that gave About another header than Home.
-6. Check any library or API you plan to use against real docs (context7 or web search), not memory.
+6. Check any library or API you plan to use against real docs (web search), not memory.
 7. Sort every open question into one of two buckets:
    - **You can answer it** from the code, the conventions, or a sensible default. Answer it and write the answer into the plan's Decisions table with the reason. Never a schema change: a new table, column, constraint, index or reference row is always the human's.
    - **Only the human can answer it**: product behaviour, a trade-off with a real cost either way, scope, or anything irreversible. These go in `## Questions`.
-8. Write `plan/<slug>/plan.md` in the plan format below, with `Status: draft`.
+8. Write `plan/<slug>/plan.md`, its `steps/` files and `design.md` in the plan format below, with `Status: draft` in `plan.md`.
 9. If the ticket adds or changes UI, draw the mockups on the canvas (below) before you write the questions, so the plan carries its link. Never when `orchestrated`.
 10. If there is at least one human question, write `## Questions` (below). If there is none, leave the section out and set `Status: approved`. A plan with a `## Schema` always has one until `check-sql-schema.py` says `approval: approved`.
 
@@ -151,7 +151,7 @@ A small change to an existing plan is a partial update, never a redesign.
 
 Speed matters here; a change should take about a minute, not a redesign's five.
 
-1. Read `plan/<slug>/plan.md` and the change.
+1. Read `plan/<slug>/plan.md` and the change, then only the step files and `design.md` parts the change touches.
 2. Start from what the plan already cites: its Reuse and Files tables give the `file:line` to open. Open new code only where the change reaches beyond them. Cite `file:line` for it.
    - No web research in update mode; `## Research` stays as it is.
 3. Edit only what the change touches: the steps with their matrix rows and detail blocks, Files rows, Decisions rows, Verification rows, and the Folder structure, Code structure, Flow and Schema parts it affects. Redraw an artboard only if the change alters it.
@@ -162,11 +162,17 @@ Speed matters here; a change should take about a minute, not a redesign's five.
 
 ## Finalize mode (`answers` given)
 
-1. Read `plan/<slug>/plan.md` and the answers.
+1. Read `plan/<slug>/plan.md` and the answers, then only the step files and `design.md` parts the answers touch.
 2. Fold each answer into the Decisions table, and change the steps it affects, with their matrix rows and detail blocks, and the structure sections. An answer that changes a screen: redraw that artboard and send it as in update mode. When the human wrote something that is none of the options, follow what they wrote. An answer that approves the schema: write `Approved: <date>, "<their words>"` as the first line under `## Schema`, and run `check-sql-schema.py` again.
-3. If an answer opens a new question only the human can answer, replace `## Questions` with just that question. Otherwise remove `## Questions` and set `Status: approved`.
+3. An answer never opens a second round of questions. A follow-up it opens, like the shape of a column the human picked or a decision a repo rule turns out to contradict, you decide yourself by the repo's rules and `/dev:sql-db-design`, and write it in Decisions with its reason. Then remove `## Questions` and set `Status: approved`. (Thomas, 2026-11-19, after Q17 asked the shape of the column Q15 had picked and Q12 asked again what Decisions had settled: "I said no more questions".)
 
 ## Plan format
+
+A full plan is three kinds of file, so an implementer or reviewer reads `plan.md` and the one step file it is on, and opens `design.md` only when the step needs it. A plan with `Size: small` stays one `plan.md` in the format below, and so does a plan already written that way.
+
+- `plan/<slug>/plan.md`: the index, 12,000 bytes at most. The header lines, `## Goal`, `## Decisions`, `## Questions`, `## Contract`, `## Matrix`, `## Steps`, `## Verification`, `## Out of scope` (and `## Later`) and `## Progress`. Each `## Steps` line keeps its tick box and `verify:` and ends with a link to its step file. There is no `## Detail` in it.
+- `plan/<slug>/steps/NN-<short-name>.md`: one file per step, `NN` its number with two digits, titled `# Step N. <title>`. It holds that step's `## Detail` block as below, the files to change, and the check that proves it.
+- `plan/<slug>/design.md`: `# Design: <title>`, then `## System`, `## Folder structure`, `## Code structure`, `## Flow`, `## Schema`, `## Research`, `## Reuse` and `## Files`, each as the format below says.
 
 ```markdown
 # <Title>
@@ -256,7 +262,7 @@ Each step is one file that changes, with its tests in the same step: the step wr
 
 ## Schema
 
-When the plan adds or changes a table, follow `~/.claude/commands/dev/sql-db-design.md` for every name and shape, and run `python3 ~/.claude/scripts/dev/check-sql-schema.py plan/<slug>/plan.md` until no `fix` is left. Until the human answers, every table here is a question in `## Questions`; after, the first line here is `Approved: <date>, "<their words>"`.
+When the plan adds or changes a table, follow `~/.claude/commands/dev/sql-db-design.md` for every name and shape, and run `python3 ~/.claude/scripts/dev/check-sql-schema.py plan/<slug>/plan.md` (it also reads the `design.md` beside it) until no `fix` is left. Until the human answers, every table here is a question in `## Questions`, asked in the one round with its full shape in each option, never "asked later"; after, the first line here is `Approved: <date>, "<their words>"`.
 
 Show the whole structure, never a summary:
 
@@ -314,6 +320,7 @@ Recommend: A, <one-line reason>.
 - A question about a screen names one artboard per option, like "see Upload — dialog", and the human compares them on the canvas.
 - A follow-up question sits under the option that leads to it, like "→ with B, Q3 asks which table".
 - Mark nothing as preselected and add no "Other" option: the human can always write something else.
+- One round: every question goes in the first `## Questions`, a schema question with its full shape, and none is asked twice. Check a decision against the repo's `.claude/rules/` and `CLAUDE.md` before it goes in Decisions, so it never comes back as a question.
 
 ## Mockups
 

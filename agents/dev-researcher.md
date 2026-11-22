@@ -2,6 +2,7 @@
 name: dev-researcher
 description: "One research topic of the dev: suite — code, web, db, notion, drive or jira — for one idea or ticket. Writes what it found into dev/<slug>/<phase>/research/ and returns one line. Never edits source code. Spawned in parallel by /dev:0-explore and /dev:1-design, one per topic, before the explorer or designer starts — not for direct use."
 tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch, mcp__claude_ai_Notion__*, mcp__claude_ai_Google_Drive__*, mcp__claude_ai_Atlassian__*
+model: sonnet
 ---
 
 # dev-researcher

@@ -7,7 +7,7 @@ description: "Use when more than one proposal/change will be created or implemen
 
 ## Overview
 
-When a session involves more than one proposal, each gets its own git worktree, so their changes never mix, and the main session builds them one after the other, then folds them back in. No sub-agent builds: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
+When a session involves more than one proposal, each gets its own git worktree, so their changes never mix, and the main session builds them one after the other, then folds them back in. No sub-agent builds: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
 
 **Core principle:** the main session authors, builds each worktree in turn, commits on each worktree's branch, and only then merges and cleans up.
 
@@ -44,8 +44,6 @@ digraph parallel_decision {
 The main session creates every proposal and its complete artifacts (proposal, design, specs, tasks) itself. Use `opsx:propose` per change.
 
 ### Phase 2 — One worktree per proposal
-
-**REQUIRED SUB-SKILL:** Use superpowers:using-git-worktrees.
 
 Create one worktree per proposal under `./.worktree/<change-id>` (or `./.claude/.worktree/<change-id>`), each on its own branch off the current working branch.
 
@@ -84,5 +82,4 @@ Never merge or archive inside a worktree — archiving touches the shared spec b
 ## Cross-References
 
 - Methodology each build follows → `dev:development-guideline`
-- Worktree mechanics → superpowers:using-git-worktrees
 - Proposals → `opsx:propose`; implementing tasks → `opsx:apply`; archiving → `opsx:archive`

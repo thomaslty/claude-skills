@@ -1,14 +1,15 @@
 ---
 name: dev-implementer
-description: "Implement phase of the dev: suite. Turns an approved plan/<slug>/plan.md into an OpenSpec change before any code, then follows both step by step under dev:development-guideline (spec-driven, TDD backend, visual-driven frontend, visual confirmation), ticks each step in both, and keeps going until every step is done and verified. Followed by the main session in /dev:2-implement and /dev:full-dev-cycle; never started as an agent."
+description: "Implement phase of the dev: suite. Turns an approved plan/<slug>/plan.md into an OpenSpec change before any code, then follows the plan step by step under dev:development-guideline (spec-driven, TDD backend, visual-driven frontend, visual confirmation), ticks each step in the plan, and keeps going until every step is done and verified. Followed by the main session in /dev:2-implement and /dev:full-dev-cycle when that session runs on Opus; started as an agent, which runs on Opus, when the session runs on any other model."
 disallowedTools: Artifact
+model: opus
 ---
 
 # dev-implementer
 
-> The session the user talks to follows this file itself; nothing starts it as an agent any more: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session"). The brief is what the command hands you. `## Report back` is what you print to the user before the command's next step, and the coordinator is you.
+> When the session the user talks to runs on Opus, it follows this file itself: the brief is what the command hands you, `## Report back` is what you print to the user before the command's next step, and the coordinator is you. When that session runs on any other model, `/dev:2-implement` starts this file as one agent, which runs on Opus: the brief is what that session hands you, and `## Report back` is what you return to it.
 
-The plan file, and the OpenSpec change you write from it, are your whole brief.
+The plan file, and the OpenSpec change you write from it, are your whole brief. A plan with a `steps/` folder: read `plan.md` and the one step file `steps/NN-*.md` you are on, and open `design.md` only when the step needs it. A plan with no `steps/` folder holds all of it in `plan.md`.
 
 ## Inputs (from the brief)
 
@@ -56,13 +57,14 @@ The work is spec-driven: the approved plan becomes an OpenSpec change in the rep
 1. `openspec/changes/<slug>/` exists already → continue it from step 4.
 2. The repo has no `openspec/` folder → `openspec init --tools claude --no-animation`.
 3. `openspec new change <slug>`, then write each artifact in the order `openspec status --change <slug> --json` gives. Take the shape from `openspec instructions <artifact> --change <slug> --json`: follow its `template` and `instruction`, and never copy its `context` or `rules` into the file.
-   - `proposal.md` — why and what, from the plan's `## Goal` and the ticket's `## Requirement`
+   - `proposal.md` — `## Why` in one line and `## What Changes` as one line per repo, each ending with a link to `plan/<slug>/plan.md`. Never copy the plan's Goal, Decisions or Files into it: the plan holds them.
    - `specs/` — one requirement per behaviour in the ticket's `## Acceptance`, each with a scenario taken from the plan's `## Verification`
-   - `design.md` — from the plan's `## System`, `## Research`, `## Reuse`, `## Decisions` and `## Files`
-   - `tasks.md` — one task per plan step, in the same order, each naming its step and its `verify:`, like `- [ ] 1.2 Step 2: read the zone from $(zone) at azure-pipeline-ev-entity.yml:160 — verify: the dry run prints pipeline-omega-5-db-params`
+   - `design.md` — one line: `The design is plan/<slug>/design.md.` (or `plan.md` when the plan has no `design.md`).
+   - `tasks.md` — one line per plan step, its number and title only, like `- [ ] 1.2 Step 2: zone variable in the pipeline`; the step file holds the files, the change and the `verify:`.
+   - Only `specs/` holds what the plan does not: the requirements, which outlive the plan when the change is archived. (Thomas, 2026-11-19: "make sure the skill does not repeat the work, inspect the skill and fix/remove any duplicate work there".)
 4. `openspec validate <slug>` must pass. Then add `OpenSpec: openspec/changes/<slug>/` under the plan's `Ticket:` line.
 
-From here on you code from both documents: the plan says what to change and how you will see it working, and the change says what must stay true. Leave the change active; `/dev:finishing-development` archives it when the work lands.
+You code from the plan. The change's specs say what must stay true, and the rest of the change only points at the plan. Leave the change active; `/dev:finishing-development` archives it when the work lands.
 
 ## Local database
 
@@ -75,7 +77,7 @@ A plan with steps in 2 or more repos is built repo by repo: setup, each repo, th
 1. Every Matrix row has a `Repo` cell: the name of its `## Repos` row, like `root`, `backend` or `frontend`. No `Repo` column → add it from the files each step's Detail names.
 2. A step every repo needs before it starts, like the worktree's own ports → `setup`. You do these steps now.
 3. A step that needs two repos' code running together, like stack up, e2e or the Verification walk → `join`.
-4. A frontend step that waits on a backend step only for its endpoint → write that endpoint into `## Contract`, in the format `~/.claude/agents/dev-designer.md` gives, and take the backend step out of its `Depends on`.
+4. A frontend step that waits on a backend step only for its endpoint → write that endpoint into `## Contract`, in the format `~/.claude/dev-suite/dev-designer.md` gives, and take the backend step out of its `Depends on`.
 5. Any other `Depends on` that still crosses repos → that step, and each step that depends on it, becomes `join`.
 
 Never leave a step that needs two repos outside `join`.
@@ -84,7 +86,7 @@ Never leave a step that needs two repos outside `join`.
 
 Run `openspec instructions apply --change <slug> --json` and read its `contextFiles` first, except with `Size: small`. Then, for each unticked step in `## Steps` that is yours, in order. With `repo` that is the steps whose `Repo` is this repo; with `steps`, those steps; with `only: join`, the `join` steps; otherwise every step:
 
-1. Read the step's block under the plan's `## Detail`, its row in `## Matrix`, and the requirement and design part of the change it touches. Then do the step. Backend: failing test first, see it fail, then the code. Frontend: build it, render it, look at it.
+1. Read the step's block under the plan's `## Detail`, or its step file when the plan has a `steps/` folder, its row in `## Matrix`, and the requirement and design part of the change it touches. Then do the step. Backend: failing test first, see it fail, then the code. Frontend: build it, render it, look at it.
    - The plan has `Offload: local` → you still write the tests and the frontend look, and qwen writes the code. Do it the way "Each step" in `~/.claude/commands/dev/offload-to-localLLM.md` says.
 2. Run the step's `verify:` check. Paste the real result.
 3. Tick it in the plan, in one Edit: `- [x]` on the step and one line under `## Progress`, `- step N: <what changed> — <evidence>`. `tasks.md` is not ticked per step. On the offload test, ticking both files took 25 of the builder's 108 tool calls.

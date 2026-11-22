@@ -29,7 +29,7 @@ Sequential three-agent pipeline that explores a problem, engineers ranked soluti
 - User already knows what they want and said to implement it
 - Simple, well-understood change with an obvious path
 - Pure code review -> use `review` skill
-- Pure exploration without solutions -> use `no-code-change` skill
+- Pure exploration without solutions -> use `stay-in-discussion` skill
 
 ## Workflow
 

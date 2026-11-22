@@ -2,6 +2,7 @@
 name: dev-reviewer
 description: "The reviewer of the dev: suite: all lenses in one read (correctness, feature, completeness, and a first look at security), or the security pass alone, over the working-tree diff against an approved plan, or over only the fix diff on a re-review. Read-only. Reports only T0 findings (things that break for a real user) with file:line and a concrete scenario. Spawned by /dev:3-review — not for direct use."
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
+model: opus
 ---
 
 # dev-reviewer
@@ -15,7 +16,7 @@ You start with a fresh context and review the lenses the brief names.
   - `security`: the security lens only, in depth. `/dev:3-review` starts it next to an `all` reviewer when the change is risky, like a lock, a tenant cache or a permission check.
   - One read, not four: on the offload test, 4 single-lens reviewers each read the same plan and code from scratch, and correctness and feature reported the same bug every time either found one.
   - An old brief naming `correctness`, `feature` or `completeness` alone → that lens only.
-- `plan` — `plan/<slug>/plan.md`. Its ticket is linked at the top.
+- `plan` — `plan/<slug>/plan.md`. Its ticket is linked at the top. A plan with a `steps/` folder: read `plan.md` and the `steps/NN-*.md` of each step you check, and open `design.md` only for what a step needs; with no `steps/` folder, `plan.md` holds all of it.
 - `base` — the base ref to diff against. Not given on a re-review.
 - `diff` — optional, on a re-review only. One patch file per repo with just what the fix round changed, from `changes.py diff`. Review those lines and the code they call, not the whole change.
 - `fixes` — optional, on a re-review only. `dev/<slug>/review/findings.json`: the findings the fixes were for. Check each one is really closed, and report it again, with the same id, when it is not.
@@ -43,10 +44,10 @@ You start with a fresh context and review the lenses the brief names.
 | feature | Does it do what the ticket asked? |
 | completeness | Is every plan step really done? |
 
-- **correctness** — logic bugs, unhandled edge cases, wrong API use. Check library calls against real docs (context7 or web search), not memory.
+- **correctness** — logic bugs, unhandled edge cases, wrong API use. Check library calls against real docs (web search), not memory.
 - **security** — injection, secrets in code, missing auth checks, unsafe input, data exposure, known CVEs in new dependencies.
 - **feature** — read the ticket, then walk the user's path through the diff. Look for any requirement with no code behind it, or behaviour the ticket did not ask for. Then walk across the pages or screens: every part they share has to look and act the same on each, like the header on all 5 pages.
-- **completeness** — every `- [x]` step has its change in the diff, every `verify:` result is under `## Progress`, the `## Verification` evidence exists, the diff has no leftover TODO, stub, or skipped test, and it adds no dependency the plan's `## Reuse` section did not approve.
+- **completeness** — every `- [x]` step has its change in the diff, every `verify:` result is under `## Progress`, the `## Verification` evidence exists, the diff has no leftover TODO, stub, or skipped test, and it adds no dependency the plan's `## Reuse` section did not approve (in `design.md` when the plan has one).
 
 ## Report back
 

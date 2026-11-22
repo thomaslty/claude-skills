@@ -6,7 +6,7 @@ argument-hint: "[Jira URL/key | Notion URL | plan/<slug>/ticket.md | requirement
 
 # 1 — Design
 
-You design in this session: read `~/.claude/agents/dev-designer.md` and follow it yourself. No agent for the design: only the research topics and `/dev:3-review` start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
+You design in this session: read `~/.claude/dev-suite/dev-designer.md` and follow it yourself. No agent for the design: only the research topics, `/dev:3-review` and the `/dev:2-implement` build on a session not running on Opus start agents (Thomas, 2026-11-09: "the explorer, the designer, the implementor, all run in main session, no more subagent. only review is using subagent since it needs clean context", then "the reasearch (explore) agent can sill be subagent driven, since it speeds up the findings / but design, implement MUST stay in main session").
 
 Design talks to you in the terminal only. No HTML page, no JSON to copy: the terminal shows the full schema, the tables and the flow graphs, which a page cut short.
 
@@ -15,7 +15,7 @@ Design talks to you in the terminal only. No HTML page, no JSON to copy: the ter
 1. Find the ticket (below). The rest of this command works from `plan/<slug>/ticket.md`.
 2. If the ticket or the user brings in another repo, set up its worktree first: follow "Other repos" in `~/.claude/commands/dev/full-dev-cycle.md`. Then decide how much design is left (below), and design the way `dev-designer.md` says, with `ticket: plan/<slug>/ticket.md`, when it needs one.
 3. Read what the design ended on.
-   - The plan has a `## Schema` → run `python3 ~/.claude/scripts/dev/check-sql-schema.py plan/<slug>/plan.md` and fix the plan until it is clean, the way `/dev:sql-db-design` says. While `approval` is not `approved`, the design is `needs-decisions`, whatever it reported.
+   - The plan has a `## Schema` (in `plan.md`, or in `design.md` when the plan has one) → run `python3 ~/.claude/scripts/dev/check-sql-schema.py plan/<slug>/plan.md` and fix the plan until it is clean, the way `/dev:sql-db-design` says. While `approval` is not `approved`, the design is `needs-decisions`, whatever it reported.
    - A `size: small` design found the ticket bigger than it looked (`SIZE: full, <why>`) → say why in one line, and go on with the full path: research in parallel, then a full design. Never move a ticket back down.
    - `STATUS: approved` → go to step 5.
    - `STATUS: needs-decisions` → ask in the terminal (below), then stop and wait for the user's reply.
@@ -25,8 +25,9 @@ Design talks to you in the terminal only. No HTML page, no JSON to copy: the ter
      - Do it the way `dev-designer.md` says for `change: <their words>`.
      - Then show the parts you changed, the way step 5 shows a plan, and back to step 3.
 5. Show the approved plan the way `/show-plan` does: read `~/.claude/commands/show-plan.md` and follow it for `plan/<slug>/plan.md`.
+   - The whole plan was already printed in this design (`## Ask in the terminal`), or with `/show-plan` earlier in this session → print only what changed since, and the plan's path. Never the whole plan twice. (Thomas, 2026-11-19: "make sure the skill does not repeat the work, inspect the skill and fix/remove any duplicate work there".)
    - `RISK FILE: drafted` → print `.claude/risky.md` after the plan, with one line: "I drafted this repo's risk list; it raises effort, splits the build and adds a security review. Tell me what to change, or your go covers it."
-6. Learn the conventions: read `~/.claude/agents/dev-convention-learner.md` and follow it with `phase: design`, `plan`, and `feedback: <every reply the user gave in this design, verbatim>`. Inside `/dev:full-dev-cycle`, skip this step: the cycle learns once at the end.
+6. Learn the conventions: read `~/.claude/dev-suite/dev-convention-learner.md` and follow it with `phase: design`, `plan`, and `feedback: <every reply the user gave in this design, verbatim>`. Inside `/dev:full-dev-cycle`, skip this step: the cycle learns once at the end.
 
 ## Orchestrated
 
@@ -41,7 +42,7 @@ The user handed the whole goal to an orchestrator session that passes the design
 
 ## Ask in the terminal
 
-1. Show the plan the way `/show-plan` does, from `plan/<slug>/plan.md`: Goal, the System graph, the Matrix and the Detail, then its Folder structure, Code structure, Flow and Schema, as they are in the file.
+1. Show the plan the way `/show-plan` does, from `plan/<slug>/plan.md`: Goal, the System graph, the Matrix and the Detail, then its Folder structure, Code structure, Flow and Schema, as they are in the file (the Detail from the step files and the rest from `design.md` when the plan has them).
 2. Then print `## Questions` exactly as the plan has it: each question with the fact it hinges on, one line per option with a real example, the comparison table and the recommendation. Never shorten it to the labels alone.
 3. End with one line, like: "Answer here, like `Q1: A, Q2: B but keep the old column`."
 
@@ -51,7 +52,7 @@ Anything the user writes is the answer, also when it is none of the options. Nev
 
 You never decide a table yourself. Read `~/.claude/commands/dev/sql-db-design.md` before the design writes `## Schema`, and follow it for every name and shape:
 
-- every new table, column, constraint, index or reference row is a question in `## Questions`, with real rows, until the user answers
+- every new table, column, constraint, index or reference row is a question in `## Questions`, with real rows and its full shape, asked in the one round, until the user answers; the user's pick approves it, and nothing about it is asked again
 - the answer becomes the line `Approved: <date>, "<their words>"` under `## Schema`, and only then can the plan be `approved`
 - printing the schema in the plan is not asking
 
@@ -59,10 +60,12 @@ You never decide a table yourself. Read `~/.claude/commands/dev/sql-db-design.md
 
 ## How much design is left
 
+Planned in this session → no research agents, whatever else holds. The conversation already settled the plan, like a `/show-plan` view the user answered, decisions they gave in chat, or a `/goal` that names "the plan": you already read the code while you planned. Write `ticket.md` and the plan yourself from the conversation, open code only for the `file:line` a step needs, put what the chat settled under `## Decisions`, and ask only what it never settled. (Thomas, 2026-11-19: "why need research agent? we already plan out everything. fix the skill, i don't see any necessary for researcher to engage".)
+
 A ticket with `## Explored` was explored first: `/dev:0-explore` already researched, scoped and grilled it, and its brief is `plan/<slug>/idea.md`. Read the brief yourself, never the code, then pick one of these and say which in one line, with why:
 
 - Nothing left to design → write the plan yourself, no designer and no questions. That is when every piece of the picked variant already names the real file and the change, like "swap the zone 1 secret names at `azure-pipeline-ev-entity.yml:160` for a `zone` variable", no question is left, no new library comes in, and no screen is needed beyond the brief's canvas.
-  - Use the plan format in `~/.claude/agents/dev-designer.md`, filled from the brief: `## System` from the brief's `## Research: code` pictures, `## Research` as one line pointing at the brief's `## Research: online`, Decisions from `## Decided`, one step per piece with its `## Matrix` row and `## Detail` block, Verification from the ticket's `## Acceptance`, `## Out of scope` from `## Not doing` and `## Later`, and its `Canvas:`.
+  - Use the plan format in `~/.claude/dev-suite/dev-designer.md`, filled from the brief: `## System` from the brief's `## Research: code` pictures, `## Research` as one line pointing at the brief's `## Research: online`, Decisions from `## Decided`, one step per piece with its `## Matrix` row and `## Detail` block (a `steps/NN-*.md` file in a full plan), Verification from the ticket's `## Acceptance`, `## Out of scope` from `## Not doing` and `## Later`, and its `Canvas:`.
   - Set `Status: approved`, go to step 5, and skip step 6.
 - Only the how is left, like which tests cover the change or in what order the files change → design with `ticket`, building on explore by `## Explored first` in `dev-designer.md`.
 - Not explored, and a code restructure → no research agents. Design with `ticket` and `scope: restructure`, reading the code as you go.
@@ -89,7 +92,7 @@ Wait for all of them. Each returns one line; you read the files in the design. A
 
 ## Where files go
 
-- `plan/<slug>/` is markdown only, and it is gitignored: `ticket.md`, `plan.md`, and `idea.md` when the idea was explored first
+- `plan/<slug>/` is markdown only, and it is gitignored: `ticket.md`, `plan.md`, `steps/` and `design.md` when the plan is full, and `idea.md` when the idea was explored first
 - `dev/<slug>/` is everything else, and it is gitignored, one subfolder per kind:
   - `explore/` for `/dev:0-explore`: `canvas/`, `research/` with the raw output it cited, and `round<n>-answers.md`
   - `attachments/` for the ticket's own files, like the CSVs on a Notion page

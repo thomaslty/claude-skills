@@ -90,6 +90,8 @@ Then ask with `AskUserQuestion`, one call per repo, these three options in this 
 2. `Just push, no merge` — the branch stays pushed, nothing else
 3. `Stop here` — nothing more in this repo
 
+The repo holding the gitlinks, like the AIO root, when its submodules got a PR in this run, gets `Wait for the PRs, then merge into origin/<target>` as option 3 in place of `Stop here`, and you do it the way 3e says (Thomas, 2026-11-13: "wait for PR to complete, the merge directly to origin/dev ... replace stop here with this new option").
+
 - Put the facts in the question: the repo, the target, the commit count, clean or conflict, and commits the branch carries from another branch that is not on the target yet.
 - `Other` text is the answer in the user's own words; follow what it says. A merge the user types themselves, naming the target, is their instruction, not this command's choice: do that one merge without switching branch, like the AIO root's "merge directly to origin/dev" (2026-11-10), with `C=$(git commit-tree "$(git merge-tree --write-tree origin/$TARGET HEAD)" -p origin/$TARGET -p HEAD -m "Merge branch '$CURRENT' into $TARGET")`, `git push origin "${C}:refs/heads/$TARGET"`, then `git merge-base --is-ancestor HEAD origin/$TARGET` to prove it landed; a rejected push is never forced.
 - A dismissed question or a denied call → `Stop here`.
@@ -101,6 +103,12 @@ Then ask with `AskUserQuestion`, one call per repo, these three options in this 
 - Never complete it, never turn on auto-complete or auto-merge, never vote on it.
 - A conflict from 3c → open the PR anyway and say it conflicts, or ask; never resolve it by merging the target into the branch without the user asking.
 - Give the user the PR's link.
+
+### 3e — Wait for the PRs, then merge, when picked
+
+- Wait in one background shell that checks each submodule PR every few minutes with `az repos pr show --id <id> --query status`, and exits once each one is `completed` or `abandoned`; then end the turn.
+- A PR `abandoned`, or its work not on the submodule's `origin/<target>` once completed → stop and tell the user, merge nothing.
+- Both completed → set each gitlink to its submodule's new `origin/<target>` head, which is how the gitlink conflict resolves, in a temporary index on top of `git merge-tree --write-tree origin/<target> HEAD`'s tree, then `git commit-tree` with `-p origin/<target> -p HEAD`, push it to `refs/heads/<target>`, and prove it with `git merge-base --is-ancestor HEAD origin/<target>`, never switching branch and never forcing a rejected push.
 
 ## Step 4 — Clean up what this session left running
 

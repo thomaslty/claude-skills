@@ -89,7 +89,7 @@ Wait for all of them. Each returns one line; you read the files in the design. A
 
 ## Where files go
 
-- `plan/<slug>/` is markdown only, and it is committed: `ticket.md`, `plan.md`, and `idea.md` when the idea was explored first
+- `plan/<slug>/` is markdown only, and it is gitignored: `ticket.md`, `plan.md`, and `idea.md` when the idea was explored first
 - `dev/<slug>/` is everything else, and it is gitignored, one subfolder per kind:
   - `explore/` for `/dev:0-explore`: `canvas/`, `research/` with the raw output it cited, and `round<n>-answers.md`
   - `attachments/` for the ticket's own files, like the CSVs on a Notion page
@@ -98,7 +98,7 @@ Wait for all of them. Each returns one line; you read the files in the design. A
   - `evidence/` for screenshots and API answers
   - `review/` for `<lens>.json`, `findings.json`, `findings.md`, and `round<n>/` for earlier rounds
   - anything else gets its own subfolder, like `dev/<slug>/samples/`
-- if the repo's `.gitignore` has no `/dev/` line, add it before you write there
+- if the repo's `.gitignore` lacks any of `/dev/`, `/plan/` and `/openspec/`, add the missing lines before you write there
 
 ## Find the ticket
 

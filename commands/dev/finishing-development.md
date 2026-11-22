@@ -58,7 +58,7 @@ Commit this file: yes | no
 
 ## Step 2 — Archive active OpenSpec changes (if any)
 
-If there is an active, fully-implemented OpenSpec change, archive it with `opsx:archive` (or `openspec-archive-change`) before committing, so the archive lands in the same commit. No active change → skip.
+If there is an active, fully-implemented OpenSpec change, archive it with `opsx:archive` (or `openspec-archive-change`) before committing. `openspec/` is gitignored, so the archive stays on disk and is never committed. No active change → skip.
 
 ## Step 3 — Land each repo, in order
 

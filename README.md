@@ -10,17 +10,17 @@ Skills live in `skills/`. Copy to install:
 
 ```bash
 cp -r skills/explore ~/.claude/skills/explore
-cp -r skills/no-code-change ~/.claude/skills/no-code-change
 cp -r skills/propose ~/.claude/skills/propose
 cp -r skills/review ~/.claude/skills/review
+cp -r skills/stay-in-discussion ~/.claude/skills/stay-in-discussion
 ```
 
 | Skill | Description |
 |-------|-------------|
 | [/explore](skills/explore/) | Read-only thinking partner — explore ideas, plan approaches, and stress-test designs without touching code |
-| [/no-code-change](skills/no-code-change/) | Show-first workflow — gather, summarize, and present before making any changes |
 | [/propose](skills/propose/) | Sequential 3-agent pipeline (explore, engineer, verify) — vetted solution proposals with online fact-checking, read-only |
 | [/review](skills/review/) | Comprehensive code review with 6 parallel sub-agents (quality, reuse, truthfulness, efficiency, security, best practices) |
+| [/stay-in-discussion](skills/stay-in-discussion/) | Talk and read only — nothing changes until you say go |
 
 ### Commands
 
@@ -29,20 +29,21 @@ Slash commands live in `commands/`. Copy to install:
 ```bash
 cp commands/commit.md ~/.claude/commands/commit.md
 cp commands/show-plan.md ~/.claude/commands/show-plan.md
-cp commands/fable-design-opus-execute.md ~/.claude/commands/fable-design-opus-execute.md
 cp -r commands/dev ~/.claude/commands/dev
 cp -r commands/hfv ~/.claude/commands/hfv
+cp -r commands/orca ~/.claude/commands/orca
 cp agents/*.md ~/.claude/agents/
-mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev
+cp -r dev-suite ~/.claude/dev-suite
+mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev && cp -r scripts/orca ~/.claude/scripts/orca
+cp -r hooks ~/.claude/hooks
 ```
 
-The `dev:0-explore` … `dev:full-dev-cycle` commands need the `agents/` copies too (one fresh agent per phase). Every phase talks to you in the terminal; none builds an HTML page.
+The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands need `scripts/orca/`. The hooks run only when `~/.claude/settings.json` lists them.
 
 | Command | Description |
 |---------|-------------|
 | `/commit` | Git commits without the Co-Authored-By trailer |
 | `/show-plan` | Show the full current plan — goal, dependency graph, matrix table, worked detail per step |
-| `/fable-design-opus-execute` | Fable designs in the main session; Opus sub-agents execute the code |
 
 #### `dev:` — development lifecycle and code review
 
@@ -50,15 +51,18 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need the `agents/` copies 
 |---------|-------------|
 | `/dev:help` | Quick-reference card for the `dev:` namespace |
 | `/dev:development-guideline` | Mandatory methodology — proposal-driven, TDD backend, visual-driven frontend |
-| `/dev:parallel-development` | Build multiple proposals at once via per-worktree parallel sub-agents |
+| `/dev:parallel-development` | Write several proposals, then build each in its own git worktree, one after the other, and merge |
 | `/dev:finishing-development` | Archive, then land each repo by its own `.claude/finishing-development.md`; asks for the rules first when a repo has none; ends with `/dev:cleanup` |
 | `/dev:cleanup` | Stop what this session left running — background scripts, servers, open ports, containers, compose projects; lists first, stops what you pick |
-| `/dev:0-explore` | Fresh agent expands and grills a rough idea round by round (research, Claude Design canvas, questions in the terminal) until it settles into `plan/<slug>/ticket.md` |
-| `/dev:1-design` | Fresh agent writes `plan/<slug>/plan.md` with folder tree, code structure, flow and full schema, asks you in the terminal; handed to an orchestrator, it draws no canvas and makes nothing only a human would read |
-| `/dev:2-implement` | Fresh agent follows the plan under the guideline until every step is verified |
-| `/dev:3-review` | 4 fresh reviewers (correctness, security, feature, completeness), T0 only, fix / skip in the terminal |
-| `/dev:full-dev-cycle` | Design ⏸ → implement → review ⇄ fix until a review finds 0, each phase a fresh agent, stops for you after design |
-| `/dev:learn-conventions` | Merge learned coding conventions into `.claude/conventions.md` |
+| `/dev:0-explore` | Expands and grills a rough idea round by round (research, Claude Design canvas, questions in the terminal) until it settles into `plan/<slug>/ticket.md` |
+| `/dev:1-design` | Writes `plan/<slug>/plan.md` with folder tree, code structure, flow and full schema, asks you in the terminal; handed to an orchestrator, it draws no canvas and makes nothing only a human would read |
+| `/dev:2-implement` | Writes the OpenSpec change, then follows the plan under the guideline until every step is verified; one Opus agent builds when the session is not on Opus |
+| `/dev:3-review` | One reviewer with every lens, plus a security reviewer when the change is risky, T0 only, fix / skip in the terminal |
+| `/dev:full-dev-cycle` | Design ⏸ → implement → review ⇄ fix until a review finds 0, stops for you after design |
+| `/dev:hand-off` | Design → implement → review → fix to the end with no stops; Claude picks every answer itself |
+| `/dev:offload-to-localLLM` | The local model (qwen through omp) writes the code; Claude writes the brief and tests and checks every run |
+| `/dev:learn-conventions` | File learned coding conventions into the repo's `.claude/rules/` |
+| `/dev:sql-db-design` | Rules and checker for every table a plan adds or changes; each schema change is asked until Approved |
 | `/dev:code-review` | Review the diff for correctness and quality (logic, readability, reuse, efficiency) |
 | `/dev:security-review` | Review for vulnerabilities (injection, secrets, auth gaps, CVEs, data exposure) |
 | `/dev:simplify` | Review for over-engineering — what to delete or replace with stdlib |
@@ -74,38 +78,51 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need the `agents/` copies 
 | Command | Description |
 |---------|-------------|
 | `/hfv:full` | Full systematic debugging cycle |
+| `/hfv:reproduce` | Prove a trigger that makes the bug happen on demand, before any hypothesis |
 | `/hfv:hypothesis` | Deep exploration and hypothesis formation only |
 | `/hfv:validate-hypothesis` | Validate hypothesis with parallel sub-agents (code review + online research) |
 | `/hfv:fix` | Implement minimal targeted fix for an accepted hypothesis |
 | `/hfv:archive` | Archive a verified fix as resolved |
 
+#### `orca:` — Orca worktrees
+
+| Command | Description |
+|---------|-------------|
+| `/orca:create-worktree-from-here` | New child worktree from this one, on this worktree's branches, with its decision files carried over |
+| `/orca:add-child-project` | Add another project, like OM.Robot, as a child worktree of this one |
+| `/orca:sync-from-parent` | Merge the parent worktree's branches into this child and carry its newest decision files again |
+
 ## Structure
 
 ```
 claude-skills/
-├── agents/                # Phase agents for dev: (explorer, designer, implementer, reviewer, convention-learner)
-├── scripts/dev/           # ticket-source, plan-status, review-findings, screen-css, chrome-devtools-unlock, session-cleanup, localdb (+ localdb.compose.yml), menu/ (the make menu template)
+├── agents/                # dev: agents (implementer, researcher, reviewer)
+├── dev-suite/             # Phase prompts the session follows (explorer, designer, convention-learner)
+├── hooks/                 # Guard hooks (agent model, build model, phase context, env files, colima size, alembic) + tests/
+├── scripts/dev/           # ticket-source, plan-status, review-findings, changes, check-sql-schema, screen-css, chrome-devtools-unlock, session-cleanup, localdb (+ localdb.compose.yml), offload (+ offload-omp.yml, offload-worker-rules.md), menu/ (the make menu template), tests/
+├── scripts/orca/          # create_worktree_from_here, add_child_project, sync_from_parent, carry_from_parent, tests/
 ├── skills/                # Skills (/<name>)
 │   ├── explore/
-│   ├── no-code-change/
 │   ├── propose/
-│   └── review/
+│   ├── review/
+│   └── stay-in-discussion/
 └── commands/              # Slash commands (/<name> or /<group>:<name>)
     ├── commit.md
     ├── show-plan.md
-    ├── fable-design-opus-execute.md
     ├── dev/
     │   ├── development-guideline.md
     │   ├── parallel-development.md
     │   ├── finishing-development.md
     │   ├── cleanup.md
-    │   ├── ticket.md
     │   ├── 0-explore.md
     │   ├── 1-design.md
     │   ├── 2-implement.md
     │   ├── 3-review.md
     │   ├── full-dev-cycle.md
+    │   ├── hand-off.md
+    │   ├── offload-to-localLLM.md
     │   ├── learn-conventions.md
+    │   ├── sql-db-design.md
     │   ├── code-review.md
     │   ├── security-review.md
     │   ├── simplify.md
@@ -116,10 +133,15 @@ claude-skills/
     │   ├── create-menu.md
     │   ├── debt.md
     │   └── help.md
-    └── hfv/
-        ├── full.md
-        ├── hypothesis.md
-        ├── validate-hypothesis.md
-        ├── fix.md
-        └── archive.md
+    ├── hfv/
+    │   ├── full.md
+    │   ├── reproduce.md
+    │   ├── hypothesis.md
+    │   ├── validate-hypothesis.md
+    │   ├── fix.md
+    │   └── archive.md
+    └── orca/
+        ├── create-worktree-from-here.md
+        ├── add-child-project.md
+        └── sync-from-parent.md
 ```

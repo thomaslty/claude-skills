@@ -142,7 +142,7 @@ The repo has none → draft it while you explore, from what you read anyway: aut
    - **You can answer it** from the code, the conventions, or a sensible default. Answer it and write the answer into the plan's Decisions table with the reason. Never a schema change: a new table, column, constraint, index or reference row is always the human's.
    - **Only the human can answer it**: product behaviour, a trade-off with a real cost either way, scope, or anything irreversible. These go in `## Questions`.
 8. Write `plan/<slug>/plan.md`, its `steps/` files and `design.md` in the plan format below, with `Status: draft` in `plan.md`.
-9. If the ticket adds or changes UI, draw the mockups on the canvas (below) before you write the questions, so the plan carries its link. Never when `orchestrated`.
+9. If the ticket adds or changes UI, draw the mockups on the canvas (below) before you write the questions, so the plan carries its link. Never when `orchestrated`, and never for a screen the human already agreed in the chat, like one drawn in the terminal they said yes to: the plan builds that one, a Decisions row says so, and the plan has no `Canvas:` line (Thomas, 2026-11-23: "no need claude design you know right? we got everything dicussed. if the skill requires a claude design or a redesign or others, it is a skill defect").
 10. If there is at least one human question, write `## Questions` (below). If there is none, leave the section out and set `Status: approved`. A plan with a `## Schema` always has one until `check-sql-schema.py` says `approval: approved`.
 
 ## Update mode (`change` given)
@@ -324,7 +324,7 @@ Recommend: A, <one-line reason>.
 
 ## Mockups
 
-When the ticket adds or changes UI, draw it on a Claude Design canvas: a whiteboard of artboards, one per screen, at a claude.ai link. It replaces the old per-screen HTML files. A canvas is for a human to look at: with `orchestrated` you draw none, as `## Orchestrated` says.
+When the ticket adds or changes UI, draw it on a Claude Design canvas: a whiteboard of artboards, one per screen, at a claude.ai link. It replaces the old per-screen HTML files. A canvas is for a human to look at: with `orchestrated` you draw none, as `## Orchestrated` says, and none for a screen the human already agreed in the chat (Explore mode, step 9).
 
 - Draw every screen inside the app's own shell, its sidebar and top bar with the active menu item marked, so the human can see which module a screen belongs to. A new menu item gets a small "proposed" tag.
 - A screen that changes with a choice, like a form whose fields follow a type, is one form with that choice as a field in it, never tags or buttons outside the form.

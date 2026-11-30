@@ -62,6 +62,7 @@ Each review tier defaults to the **diff/staged/PR**. Pass `--repo` (or a path) t
 | Command | What it does |
 |---|---|
 | `/dev:create-menu` | `make menu`: a Makefile that lists every command, and a terminal menu that runs them |
+| `/dev:mockup <simple\|full>` | A mockup in `mockup/<slug>/`: simple = one plain HTML page, full = the real frontend on mock data |
 
 ## Debt
 

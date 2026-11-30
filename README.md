@@ -72,6 +72,7 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/dev:create-readme-tldr` | A ~30-line README in Thomas's style — Overview, Quick start, Configuration, nothing else |
 | `/dev:create-menu` | `make menu` for a repo — a Makefile whose `make help` lists every command, and a Textual menu that runs those lines with steps, a progress bar and a safe Stop |
 | `/dev:debt` | Harvest `ponytail:` / TODO / FIXME / HACK markers into a debt ledger |
+| `/dev:mockup` | A mockup in `mockup/<slug>/` on mock data, no backend: `simple` is one plain HTML page for the idea, `full` is the real frontend with final UI, motion, and success and failure cases, reused by the product |
 
 #### `hfv:` — Hypothesis-Fix-Verify debugging
 

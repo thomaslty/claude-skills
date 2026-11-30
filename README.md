@@ -95,7 +95,7 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 
 ### Settings
 
-`settings/` keeps the settings to copy to another machine. Last copied to `ubuntu@192.168.1.205` on 2026-11-30.
+`settings/` keeps the settings to copy to another machine. Last copied to `ubuntu@192.168.1.205` on 2026-11-29.
 
 - `settings/settings.json` is the part of `~/.claude/settings.json` that works on any machine: model `opus` at `xhigh` effort, auto-compact at 500,000 tokens, auto mode, a year of chat history, and 3 plugins (`microsoft-docs`, `pyright-lsp`, `typescript-lsp`). It leaves out the status line, the hooks and `chrome-devtools-mcp`.
 - `settings/CLAUDE.md` is the global `~/.claude/CLAUDE.md`.

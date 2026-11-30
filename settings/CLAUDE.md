@@ -1,0 +1,16 @@
+- never switch branch yourself: no `git checkout`, `git switch` or `git worktree add` unless the user asks for it in that message.
+- every database schema change needs the user's answer first: ask each new table, column, constraint or index as its own question, following `/dev:sql-db-design`, in the one round of questions, each option carrying its full shape (table, columns, types, where its codes live), so the user's pick approves it. Never a second question about its shape.
+- lists, comparisons and options go in a markdown table, 30 chars a cell at most. Explain new labels and findings in prose next to it, with the real file, line and value.
+- only raise what breaks or truly blocks: a design choice, normal behaviour, a planned deploy or a held merge is not a finding and not a blocker.
+- when the user has decided how something works, say "yes, that works" and move on: no other proposal, no list of what could fail.
+- only work on what the user named: do not report, fix or tidy anything else, and every changed line traces to the ask.
+- when the ask can be read two ways, say what you assume or ask: do not pick one silently.
+- call a thing by its regular name in normal English, never a nickname of your own: say the table's real name, like `customer_order` and `customer_order_line`, not a nickname like "order book".
+- speak human language: easy words anyone understands, with a real example of what the person sees step by step, like "you drop the file, the page shows Uploading for 1 second, then Checking". Never a made-up short phrase like "replies at once" or "upload waits for detection": nobody understands a language you invent.
+- a name the user gives, like a field, column, table or file name, is final: use it exactly as written, never add a suffix like `_code`, never swap a word, and never change it to fit a convention or a skill's naming rule.
+- ask a question once: never ask again what the user answered or what you decided. A follow-up the answer opens, like the shape of a column the user picked, you decide yourself and write down with its reason.
+- do not over-engineer: write the least that solves it, with no feature, abstraction or option nobody asked for.
+- turn the task into a check you can run, like a failing test that reproduces the bug, then loop until it passes.
+- never say "no-op": say what actually happens, like "it changes nothing on dev".
+- docker on macOS is colima: run `colima start` first, and use `docker compose`, not `docker run`.
+- trace code with the LSP first (`goToDefinition`, `findReferences`, `incomingCalls`, `workspaceSymbol`): it follows the real imports and calls, so it finds what grep misses and reads fewer tokens. grep only text the LSP cannot see, like a string, a comment, SQL or a config key. Check it answers first: restart a server that answers nothing, and install its plugin when it is missing.

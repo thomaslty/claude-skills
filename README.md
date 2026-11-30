@@ -93,6 +93,26 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/orca:add-child-project` | Add another project, like OM.Robot, as a child worktree of this one |
 | `/orca:sync-from-parent` | Merge the parent worktree's branches into this child and carry its newest decision files again |
 
+### Settings
+
+`settings/` keeps the settings to copy to another machine. Last copied to `ubuntu@192.168.1.205` on 2026-11-30.
+
+- `settings/settings.json` is the part of `~/.claude/settings.json` that works on any machine: model `opus` at `xhigh` effort, auto-compact at 500,000 tokens, auto mode, a year of chat history, and 3 plugins (`microsoft-docs`, `pyright-lsp`, `typescript-lsp`). It leaves out the status line, the hooks and `chrome-devtools-mcp`.
+- `settings/CLAUDE.md` is the global `~/.claude/CLAUDE.md`.
+
+Clear after idle is not in the file: Claude Code already does it by default. You come back to a session of 100,000+ tokens after 75 minutes, and the prompt shows "new task? /clear".
+
+Copy to the other machine; `jq` merges the file into its own `settings.json`, so its status line stays:
+
+```bash
+scp settings/settings.json settings/CLAUDE.md ubuntu@192.168.1.205:/tmp/
+ssh ubuntu@192.168.1.205 'cp ~/.claude/settings.json ~/.claude/settings.json.bak && jq -s ".[0] * .[1]" ~/.claude/settings.json.bak /tmp/settings.json > ~/.claude/settings.json && cp /tmp/CLAUDE.md ~/.claude/CLAUDE.md'
+ssh ubuntu@192.168.1.205 'for p in microsoft-docs pyright-lsp typescript-lsp; do ~/.local/bin/claude plugin install $p@claude-plugins-official; done'
+ssh ubuntu@192.168.1.205 'sudo apt-get install -y nodejs npm && sudo npm install -g pyright typescript-language-server typescript'
+```
+
+The last line installs what the two LSP plugins run: `pyright` and `typescript-language-server`.
+
 ## Structure
 
 ```
@@ -102,6 +122,7 @@ claude-skills/
 ├── hooks/                 # Guard hooks (agent model, build model, phase context, env files, colima size, alembic) + tests/
 ├── scripts/dev/           # ticket-source, plan-status, review-findings, changes, check-sql-schema, screen-css, chrome-devtools-unlock, session-cleanup, localdb (+ localdb.compose.yml), offload (+ offload-omp.yml, offload-worker-rules.md), menu/ (the make menu template), tests/
 ├── scripts/orca/          # create_worktree_from_here, add_child_project, sync_from_parent, carry_from_parent, tests/
+├── settings/              # settings.json and CLAUDE.md to copy to another machine
 ├── skills/                # Skills (/<name>)
 │   ├── explore/
 │   ├── propose/

@@ -38,7 +38,7 @@ mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev && cp -r s
 cp -r hooks ~/.claude/hooks
 ```
 
-The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands need `scripts/orca/`. The hooks run only when `~/.claude/settings.json` lists them.
+The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands and `/dev:sync` need `scripts/orca/`. The hooks run only when `~/.claude/settings.json` lists them.
 
 | Command | Description |
 |---------|-------------|
@@ -54,6 +54,7 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/dev:parallel-development` | Write several proposals, then build each in its own git worktree, one after the other, and merge |
 | `/dev:finishing-development` | Archive, then land each repo by its own `.claude/finishing-development.md`; asks for the rules first when a repo has none; ends with `/dev:cleanup` |
 | `/dev:cleanup` | Stop what this session left running — background scripts, servers, open ports, containers, compose projects; lists first, stops what you pick |
+| `/dev:sync` | Merge origin/dev, or the branch you name, into the worktree's root repo, every submodule and sub-repo, and each Orca child worktree, then record the sub-repos' new heads in the root; never pushes |
 | `/dev:0-explore` | Expands and grills a rough idea round by round (research, Claude Design canvas, questions in the terminal) until it settles into `plan/<slug>/ticket.md` |
 | `/dev:1-design` | Writes `plan/<slug>/plan.md` with folder tree, code structure, flow and full schema, asks you in the terminal; handed to an orchestrator, it draws no canvas and makes nothing only a human would read |
 | `/dev:2-implement` | Writes the OpenSpec change, then follows the plan under the guideline until every step is verified; one Opus agent builds when the session is not on Opus |

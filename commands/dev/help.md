@@ -15,6 +15,7 @@ Display this reference card when invoked. One-shot — do NOT change mode or per
 | `/dev:parallel-development` | Multiple proposals: a worktree each, built in this session one at a time, then merged |
 | `/dev:finishing-development` | Archive, then land each repo by its `.claude/finishing-development.md` (asks first when missing), then `/dev:cleanup` |
 | `/dev:cleanup` | Stop what this session left running: scripts, servers, ports, containers |
+| `/dev:sync [branch]` | Merge origin/dev, or the branch named, into the root, every sub-repo and each child worktree |
 
 ## Autonomous cycle
 

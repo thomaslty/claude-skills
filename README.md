@@ -39,7 +39,7 @@ mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev && cp -r s
 cp -r hooks ~/.claude/hooks
 ```
 
-The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands and `/dev:sync` need `scripts/orca/`. The `homelab:` commands need `scripts/homelab/` and read the machines from `homelab-map.md` in the folder you run them from. The hooks run only when `~/.claude/settings.json` lists them.
+The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands need `scripts/orca/`. The `homelab:` commands need `scripts/homelab/` and read the machines from `homelab-map.md` in the folder you run them from. The hooks run only when `~/.claude/settings.json` lists them.
 
 | Command | Description |
 |---------|-------------|
@@ -55,7 +55,6 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/dev:parallel-development` | Write several proposals, then build each in its own git worktree, one after the other, and merge |
 | `/dev:finishing-development` | Archive, then land each repo by its own `.claude/finishing-development.md`; asks for the rules first when a repo has none; ends with `/dev:cleanup` |
 | `/dev:cleanup` | Stop what this session left running — background scripts, servers, open ports, containers, compose projects; lists first, stops what you pick |
-| `/dev:sync` | Merge origin/dev, or the branch you name, into the worktree's root repo, every submodule and sub-repo, and each Orca child worktree, then record the sub-repos' new heads in the root; never pushes |
 | `/dev:0-explore` | Expands and grills a rough idea round by round (research, Claude Design canvas, questions in the terminal) until it settles into `plan/<slug>/ticket.md` |
 | `/dev:1-design` | Writes `plan/<slug>/plan.md` with folder tree, code structure, flow and full schema, asks you in the terminal; handed to an orchestrator, it draws no canvas and makes nothing only a human would read |
 | `/dev:2-implement` | Writes the OpenSpec change, then follows the plan under the guideline until every step is verified; one Opus agent builds when the session is not on Opus |
@@ -94,6 +93,7 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/orca:create-worktree-from-here` | New child worktree from this one, on this worktree's branches, with its decision files carried over |
 | `/orca:add-child-project` | Add another project, like OM.Robot, as a child worktree of this one |
 | `/orca:sync-from-parent` | Merge the parent worktree's branches into this child and carry its newest decision files again |
+| `/orca:sync-latest` | Merge origin/dev, or the branch you name, into the worktree's root repo, every submodule and sub-repo, and each Orca child worktree, then record the sub-repos' new heads in the root; never pushes |
 
 #### `homelab:` — homelab checks, read-only on every machine
 
@@ -130,7 +130,7 @@ claude-skills/
 ├── dev-suite/             # Phase prompts the session follows (explorer, designer, convention-learner)
 ├── hooks/                 # Guard hooks (agent model, build model, phase context, env files, colima size, alembic) + tests/
 ├── scripts/dev/           # ticket-source, plan-status, review-findings, changes, check-sql-schema, screen-css, chrome-devtools-unlock, session-cleanup, localdb (+ localdb.compose.yml), offload (+ offload-omp.yml, offload-worker-rules.md), menu/ (the make menu template), tests/
-├── scripts/orca/          # create_worktree_from_here, add_child_project, sync_from_parent, carry_from_parent, tests/
+├── scripts/orca/          # create_worktree_from_here, add_child_project, sync_from_parent, sync_latest, carry_from_parent, tests/
 ├── scripts/homelab/       # kuma_outages (Kuma outage windows), compromise-probe.sh (read-only, run over SSH), tests/
 ├── settings/              # settings.json and CLAUDE.md to copy to another machine
 ├── skills/                # Skills (/<name>)
@@ -175,7 +175,8 @@ claude-skills/
     ├── orca/
     │   ├── create-worktree-from-here.md
     │   ├── add-child-project.md
-    │   └── sync-from-parent.md
+    │   ├── sync-from-parent.md
+    │   └── sync-latest.md
     └── homelab/
         ├── uptime-check.md
         └── compromise-check.md

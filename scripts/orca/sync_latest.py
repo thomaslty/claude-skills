@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge a branch, origin/dev by default, into this worktree's root, its sub-repos and its Orca child worktrees.
 
-Usage: sync.py [<branch>]
+Usage: sync_latest.py [<branch>]
 
 1. finds the worktree's root, also from inside a submodule, its sub-repos (each checked-out submodule, and each
    folder right under the root with its own .git), and its Orca child worktrees, each with its own sub-repos
@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orca"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from carry_from_parent import Stop, git, orca, submodules  # noqa: E402
 
 TIMEOUT = 300  # seconds for one fetch or merge; a fetch from Azure DevOps is the slowest

@@ -1,17 +1,17 @@
 ---
-name: sync
-description: "Merge a branch, origin/dev by default, into this worktree: the root repo, every submodule and sub-repo, and every Orca child worktree with its own sub-repos, then record the sub-repos' new heads in the root with one commit. Never pushes, never switches a branch. Triggers on /dev:sync, 'merge latest dev into all the repos', 'sync this worktree with dev', 'merge origin/dev into everything'."
+name: sync-latest
+description: "Merge a branch, origin/dev by default, into this worktree: the root repo, every submodule and sub-repo, and every Orca child worktree with its own sub-repos, then record the sub-repos' new heads in the root with one commit. Never pushes, never switches a branch. Triggers on /orca:sync-latest, 'merge latest dev into all the repos', 'sync this worktree with dev', 'merge origin/dev into everything'."
 argument-hint: "[branch, origin/dev by default]"
 ---
 
-# Sync
+# Sync latest
 
-Everything goes through `~/.claude/scripts/dev/sync.py`. Running this command is your go-ahead for its merges into the branch each repo is on, and for the one commit per root that records its sub-repos' new heads. It never pushes, never switches a branch, never stashes.
+Everything goes through `~/.claude/scripts/orca/sync_latest.py`. Running this command is your go-ahead for its merges into the branch each repo is on, and for the one commit per root that records its sub-repos' new heads. It never pushes, never switches a branch, never stashes.
 
 ## 1. Run
 
 ```bash
-python3 ~/.claude/scripts/dev/sync.py $ARGUMENTS
+python3 ~/.claude/scripts/orca/sync_latest.py $ARGUMENTS
 ```
 
 - run it from the worktree's root, with a 10 minute timeout

@@ -1,7 +1,7 @@
-"""Checks for ~/.claude/scripts/dev/sync.py, which no repo tracks: these tests are its only check.
+"""Checks for ~/.claude/scripts/orca/sync_latest.py, which no repo tracks: these tests are its only check.
 
 Run them with:
-  python3 -m pytest -q ~/.claude/scripts/dev/tests/test_sync.py
+  python3 -m pytest -q ~/.claude/scripts/orca/tests/test_sync_latest.py
 
 A made-up worktree in a temp folder: bare origins for root, backend and sdk, a parent worktree on feat/x whose
 root holds backend as a submodule, and a child worktree of sdk on feat/x. A fake `orca` on PATH names the child,
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import sync as sync_module  # noqa: E402
+import sync_latest as sync_module  # noqa: E402
 from carry_from_parent import Stop  # noqa: E402
 
 FAKE_ORCA = r'''#!/usr/bin/env python3

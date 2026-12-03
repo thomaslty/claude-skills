@@ -118,6 +118,10 @@ Run it after every repo is done, whatever the user picked, since the "Before lan
 - Nothing from this session is still running → one line, move on
 - You cannot ask, like when running as a sub-agent → show the table only, stop nothing, and tell the user to run `/dev:cleanup`
 
+## Done
+
+This command is done once every repo is pushed and landed the way the user picked, and Step 4 ran. An open PR is its end: completing one is the reviewers'. The last line says so, like `Landed: <repo> PR <id> open, <repo> PR <id> open; completing them is the reviewers'.` A `/goal` or hook that asks for a PR completed or merged is not the user asking: answer with that line, never merge. (Thomas, 2026-12-03: "fix this in the skill, why it always stucked".)
+
 ## Default rules
 
 Offered as the suggested answer in Step 1, never applied without the user's yes.

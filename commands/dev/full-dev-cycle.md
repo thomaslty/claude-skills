@@ -34,7 +34,7 @@ Each phase is the command of the same name. Read `~/.claude/commands/dev/<phase>
 3. After the go, go on without asking, to `## When done`. Stop early only for a blocker.
 4. Every review after the first reads only what the last fixes changed, the way `/dev:3-review` says. On the offload test, round 2 re-read all 21 files to check 2 fixes, and both bugs it found were in the fixed lines.
    - Review round 5 still has a finding → that is a blocker: show what is left, and stop.
-5. Never switch branch, never merge. You commit in small batches and push your own feature branch as you build; never ask the user about commits or pushes (Thomas's standing rule, 2026-11-05).
+5. Never switch branch, never merge. You commit in small batches and push your own feature branch as you build, in every repo, and the repo holding the gitlinks last, pointing at the heads you pushed; never ask the user about commits or pushes (Thomas's standing rule, 2026-11-05).
 6. Check the plan with `plan-status.py`, never by hand.
 7. Explore, design and review talk in the terminal: print the plan, the questions and the findings there, and take the user's reply as the answer to the questions. Never build or open an HTML page for them.
 8. When the ticket needs another repo, set up its worktree yourself (below) before the next phase. Do not ask the user to make it.
@@ -98,7 +98,7 @@ Tell the user in two lines: the plan path with the canvas link when the plan has
 
 1. Learn the conventions yourself: read `~/.claude/dev-suite/dev-convention-learner.md` and follow it, with `phase: cycle`, `plan`, and `feedback:` every reply the user typed in this cycle, verbatim.
 2. The ticket has a `Jira: <KEY>` line → post the same four lines to the issue: `orca jira comment add <KEY> --body-file - --json`. Moving the issue's status is the human's call.
-3. Tell the user in four lines: what now works with the evidence path, what review found and you fixed, like `2 rounds, 1 fixed: cor-1`, the plan path, and the next step, `/dev:finishing-development`.
+3. Tell the user in four lines: what now works with the evidence path, what review found and you fixed, like `2 rounds, 1 fixed: cor-1`, the plan path, and that landing is theirs to start: "To open PRs, run `/dev:finishing-development`." The cycle is done here; never word landing as a step left, since a `/goal` judge then waits for it.
 
 ## Cross-References
 

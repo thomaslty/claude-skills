@@ -26,7 +26,7 @@ Run `/dev:full-dev-cycle` (read `~/.claude/commands/dev/full-dev-cycle.md`) with
 ## Never wait
 - Never end a turn to wait for the user. When a step waits on a background agent, build the steps that do not need it, and end the turn only when nothing else can move: the agent's result starts the next turn.
 - A step only the user can do is skipped, written under `## Progress` with why, and the rest goes on. Only the user does these: signing in, applying a migration or any write to a database that is not local, and anything on uat or prod.
-- The safety rules in `.claude/rules/` still hold: never switch branch, never merge, never write to a remote database. Commit in small batches and push your feature branch, as `/dev:full-dev-cycle` rule 5 says.
+- The safety rules in `.claude/rules/` still hold: never switch branch, never merge, never write to a remote database. Commit in small batches and push your feature branch in every repo, the repo holding the gitlinks last, as `/dev:full-dev-cycle` rule 5 says.
 - A message the user sends during the hand-off is an instruction: follow it and go on.
 
 ## Speed
@@ -39,8 +39,19 @@ A UI task is one hour. On the guided New Request run (2026-11-19) it took 1 h 50
 - Before landing, run what the deploy pipeline's Test stage runs (its unit, mock and guard suites), not only the touched folders: the API pipeline failed on 11 workflow unit tests, a label test and the old-layout guard that the local runs never reached.
 - A database command runs only with a local target named on the line (`-x env=local`, `.env.local`'s params); `make test-exec` reads `.env`, which is remote.
 
+## Done
+The hand-off is done, and a `/goal` or hook that names it is met, when these three hold:
+- the cycle's `## When done` ran: the learner with `phase: cycle` and every reply the user typed, its `CONVENTIONS:` line printed
+- every repo the plan touched is committed and pushed, and the repo holding the gitlinks last, pointing at the heads you pushed
+- the report below is printed
+
+Landing is not the hand-off's: never run `/dev:finishing-development`, open a PR or merge under it. Its rules ask the user each time, so it waits for the user's own message. (Thomas, 2026-12-03: "fix this in the skill, why it always stucked", after a `/goal` judge read the report's next step as work left, then asked at every stop for the PRs to be merged.)
+
 ## When done
-One report, in the terminal:
+One report, in the terminal. Its first line is `Hand-off done: plan/<slug>/plan.md`, then:
 - what was built, and how each part was seen working
 - the decisions made under the hand-off, as a table
 - what was skipped, and why
+- each repo's branch and pushed head
+
+Its last line offers the landing, never as a step left: "To open PRs, run `/dev:finishing-development`."

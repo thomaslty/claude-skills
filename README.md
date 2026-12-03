@@ -32,13 +32,14 @@ cp commands/show-plan.md ~/.claude/commands/show-plan.md
 cp -r commands/dev ~/.claude/commands/dev
 cp -r commands/hfv ~/.claude/commands/hfv
 cp -r commands/orca ~/.claude/commands/orca
+cp -r commands/homelab ~/.claude/commands/homelab
 cp agents/*.md ~/.claude/agents/
 cp -r dev-suite ~/.claude/dev-suite
-mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev && cp -r scripts/orca ~/.claude/scripts/orca
+mkdir -p ~/.claude/scripts && cp -r scripts/dev ~/.claude/scripts/dev && cp -r scripts/orca ~/.claude/scripts/orca && cp -r scripts/homelab ~/.claude/scripts/homelab
 cp -r hooks ~/.claude/hooks
 ```
 
-The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands and `/dev:sync` need `scripts/orca/`. The hooks run only when `~/.claude/settings.json` lists them.
+The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite/` and `scripts/dev/` too: the session follows the phase prompts in `~/.claude/dev-suite/`. Every phase talks to you in the terminal; none builds an HTML page. The `orca:` commands and `/dev:sync` need `scripts/orca/`. The `homelab:` commands need `scripts/homelab/` and read the machines from `homelab-map.md` in the folder you run them from. The hooks run only when `~/.claude/settings.json` lists them.
 
 | Command | Description |
 |---------|-------------|
@@ -94,6 +95,13 @@ The `dev:0-explore` … `dev:full-dev-cycle` commands need `agents/`, `dev-suite
 | `/orca:add-child-project` | Add another project, like OM.Robot, as a child worktree of this one |
 | `/orca:sync-from-parent` | Merge the parent worktree's branches into this child and carry its newest decision files again |
 
+#### `homelab:` — homelab checks, read-only on every machine
+
+| Command | Description |
+|---------|-------------|
+| `/homelab:uptime-check` | Why Uptime Kuma keeps sending Down/Up alerts: outage windows, the proxy logs, then a two-way network test that names where requests get lost; writes `report/<date>-uptime-alerts.md` |
+| `/homelab:compromise-check` | Whether a machine was broken into: one read-only probe per machine, open ports, who got answers through the proxy, known holes in public apps; writes `threat/<date>-compromise-check.md` |
+
 ### Settings
 
 `settings/` keeps the settings to copy to another machine. Last copied to `ubuntu@192.168.1.205` on 2026-11-29.
@@ -123,6 +131,7 @@ claude-skills/
 ├── hooks/                 # Guard hooks (agent model, build model, phase context, env files, colima size, alembic) + tests/
 ├── scripts/dev/           # ticket-source, plan-status, review-findings, changes, check-sql-schema, screen-css, chrome-devtools-unlock, session-cleanup, localdb (+ localdb.compose.yml), offload (+ offload-omp.yml, offload-worker-rules.md), menu/ (the make menu template), tests/
 ├── scripts/orca/          # create_worktree_from_here, add_child_project, sync_from_parent, carry_from_parent, tests/
+├── scripts/homelab/       # kuma_outages (Kuma outage windows), compromise-probe.sh (read-only, run over SSH), tests/
 ├── settings/              # settings.json and CLAUDE.md to copy to another machine
 ├── skills/                # Skills (/<name>)
 │   ├── explore/
@@ -163,8 +172,11 @@ claude-skills/
     │   ├── validate-hypothesis.md
     │   ├── fix.md
     │   └── archive.md
-    └── orca/
-        ├── create-worktree-from-here.md
-        ├── add-child-project.md
-        └── sync-from-parent.md
+    ├── orca/
+    │   ├── create-worktree-from-here.md
+    │   ├── add-child-project.md
+    │   └── sync-from-parent.md
+    └── homelab/
+        ├── uptime-check.md
+        └── compromise-check.md
 ```
